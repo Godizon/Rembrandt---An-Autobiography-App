@@ -419,7 +419,7 @@ class RembrandtRepository(
             db.notificationDao().markDaySummarized(dayKey)
 
             // Prune summarized raw notifications older than configured retention days
-            val retentionDays = prefs.currentSettings().autoPruneDays.coerceAtLeast(1)
+            val retentionDays = prefs.currentSettings().autoPruneDays.coerceAtLeast(3)
             val cutoff = System.currentTimeMillis() - (retentionDays * 86_400_000L)
             db.notificationDao().pruneOlderThan(cutoff)
 
