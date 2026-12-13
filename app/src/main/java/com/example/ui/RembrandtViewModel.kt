@@ -1252,7 +1252,17 @@ class RembrandtViewModel @JvmOverloads constructor(
         }
     }
 
-    private fun draftCommunication(query: String) {
+    fun draftReplyToNotification(notification: CapturedNotificationEntity) {
+        val channel = when {
+            notification.packageName == "com.whatsapp" || notification.packageName == "com.whatsapp.w4b" -> "WhatsApp reply"
+            notification.category == NotificationCategory.EMAIL.name -> "email reply"
+            else -> "SMS reply"
+        }
+        val instruction = "Draft a concise, natural $channel to ${notification.senderOrTitle}. Respond to this exact message: ${notification.contentText}. Do not invent details."
+        draftCommunication(instruction, notification)
+    }
+
+    private fun draftCommunication(query: String, sourceNotification: CapturedNotificationEntity? = null) {
         val request = CommunicationDraftRequest.parse(query) ?: return
         if (!localLlm.status.value.isLoaded) {
             _petrichorMessages.update { it + PetrichorChatMessage(isUser = false, text = "Load your on-device LLM first to draft privately.", sourceTag = "Petrichor · Drafting") }
@@ -1274,6 +1284,7 @@ class RembrandtViewModel @JvmOverloads constructor(
                 or claims that it was sent. Match the requested tone and preserve the user's meaning.
                 User instruction: $query
                 Relevant personal context (may be empty): $brief
+                Exact source message to reply to (if provided): ${sourceNotification?.senderOrTitle.orEmpty()}: ${sourceNotification?.contentText.orEmpty()}
             """.trimIndent()
             localLlm.generateReply(prompt = prompt, onTokenChunk = {}, onCompleted = { result ->
                 result.onSuccess { raw ->
@@ -1282,13 +1293,14 @@ class RembrandtViewModel @JvmOverloads constructor(
                         _petrichorMessages.update { it + PetrichorChatMessage(isUser = false, text = "I couldn't produce a usable draft. Please rephrase the instruction.", sourceTag = "Petrichor · Drafting") }
                     } else {
                         val intent = when (request.kind) {
-                            "email" -> Intent(Intent.ACTION_SEND).apply {
+                            "email", "email reply" -> Intent(Intent.ACTION_SEND).apply {
                                 type = "message/rfc822"
-                                if (request.subjectHint.isNotBlank()) putExtra(Intent.EXTRA_SUBJECT, request.subjectHint)
+                                putExtra(Intent.EXTRA_SUBJECT, if (sourceNotification != null) "Re: ${sourceNotification.senderOrTitle}" else request.subjectHint)
                                 putExtra(Intent.EXTRA_TEXT, body)
                             }
-                            "WhatsApp message" -> Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"; putExtra(Intent.EXTRA_TEXT, body); setPackage("com.whatsapp")
+                            "WhatsApp message", "WhatsApp reply" -> Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"; putExtra(Intent.EXTRA_TEXT, body)
+                                setPackage(if (sourceNotification?.packageName == "com.whatsapp.w4b") "com.whatsapp.w4b" else "com.whatsapp")
                             }
                             else -> Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, body) }
                         }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
