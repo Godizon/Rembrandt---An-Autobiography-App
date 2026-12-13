@@ -1306,7 +1306,7 @@ class RembrandtViewModel @JvmOverloads constructor(
     }
 
     private fun draftCommunication(query: String, sourceNotification: CapturedNotificationEntity? = null, emailAddress: String = "", kindOverride: String = "") {
-        val request = CommunicationDraftRequest.parse(query) ?: CommunicationDraftRequest(kindOverride).takeIf { kindOverride.isNotBlank() } ?: return
+        val request = CommunicationDraftRequest(kindOverride).takeIf { kindOverride.isNotBlank() } ?: CommunicationDraftRequest.parse(query) ?: return
         if (localLlm.status.value.isGenerating) {
             _petrichorMessages.update { it + PetrichorChatMessage(isUser = false, text = "Petrichor is finishing another task. Please try Draft Reply again in a moment.", sourceTag = "Petrichor · Busy") }
             return
@@ -1351,6 +1351,19 @@ class RembrandtViewModel @JvmOverloads constructor(
             localLlm.generateReply(prompt = prompt, onTokenChunk = {}, onCompleted = { result ->
                 result.onSuccess { raw ->
                     val body = raw.trim().trim('“', '”', '"').takeIf { it.isNotBlank() }
+                    val sourceText = sourceNotification?.contentText.orEmpty().trim()
+                    if (body != null && sourceText.isNotBlank() &&
+                        body.replace(Regex("\\s+"), " ").equals(sourceText.replace(Regex("\\s+"), " "), ignoreCase = true)
+                    ) {
+                        _petrichorMessages.update { messages ->
+                            messages.map { msg ->
+                                if (msg.sourceTag == "Petrichor · Waiting for model" && msg.isStreaming) {
+                                    msg.copy(text = "I repeated the original message instead of composing a reply. Please tell me the point you want to communicate, such as: “say I can attend at 8”.", sourceTag = "Petrichor · Needs instruction", isStreaming = false)
+                                } else msg
+                            }
+                        }
+                        return@onCompleted
+                    }
                     if (body == null) {
                         _petrichorMessages.update { it + PetrichorChatMessage(isUser = false, text = "I couldn't produce a usable draft. Please rephrase the instruction.", sourceTag = "Petrichor · Drafting") }
                     } else {
