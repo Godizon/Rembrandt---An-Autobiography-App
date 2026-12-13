@@ -150,6 +150,13 @@ fun InboxScreen(
         }
     }
 
+    val callLogPermLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        onRefreshPermissions()
+        if (granted) onScanCallLogs()
+    }
+
     val gmailAuthLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartIntentSenderForResult()
     ) { result ->
@@ -709,8 +716,11 @@ fun InboxScreen(
                                 )
                             }
                             Button(
-                                onClick = onScanCallLogs,
-                                enabled = hasCallLogPermission && !isScanningCallLogs,
+                                onClick = {
+                                    if (hasCallLogPermission) onScanCallLogs()
+                                    else callLogPermLauncher.launch(Manifest.permission.READ_CALL_LOG)
+                                },
+                                enabled = !isScanningCallLogs,
                                 modifier = Modifier.testTag("scan_call_logs_button")
                             ) {
                                 if (isScanningCallLogs) {
@@ -719,7 +729,7 @@ fun InboxScreen(
                                     Icon(Icons.Rounded.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
                                 }
                                 Spacer(Modifier.width(6.dp))
-                                Text(if (hasCallLogPermission) "Refresh" else "No access")
+                                Text(if (hasCallLogPermission) "Refresh" else "Allow")
                             }
                         }
                         if (callLogs.isNotEmpty()) {
