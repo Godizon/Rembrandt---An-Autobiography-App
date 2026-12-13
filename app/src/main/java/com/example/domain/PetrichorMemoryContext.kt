@@ -154,16 +154,26 @@ object PetrichorMemoryContext {
                     appendLine("- ${sms.merchant ?: sms.address} $amt ($dir) on ${sms.dayKey}")
                 }
             }
+            fun callDisplayName(call: CallLogRecord): String {
+                if (call.cachedName.isNotBlank()) return call.cachedName
+                val digits = call.number.filter(Char::isDigit).takeLast(10)
+                val known = knownPeople.firstOrNull { person ->
+                    val savedDigits = person.phoneOrHandle.filter(Char::isDigit).takeLast(10)
+                    digits.length >= 7 && savedDigits.length >= 7 && digits == savedDigits
+                }
+                return known?.displayName ?: call.number
+            }
             val relevantCalls = callLogs.filter { call ->
+                val displayName = callDisplayName(call)
                 terms.isEmpty() || terms.any { term ->
-                    call.cachedName.contains(term, ignoreCase = true) ||
+                    displayName.contains(term, ignoreCase = true) ||
                         call.number.contains(term, ignoreCase = true)
                 }
             }.take(12)
             if (relevantCalls.isNotEmpty()) {
                 appendLine("Call History (local device call log):")
                 relevantCalls.forEach { call ->
-                    val who = call.cachedName.ifBlank { call.number }
+                    val who = callDisplayName(call)
                     val duration = if (call.durationSeconds > 0) " · ${call.durationSeconds}s" else ""
                     appendLine("- $who · ${call.directionLabel} · ${formatTimeShort(call.timestamp)}$duration")
                 }
