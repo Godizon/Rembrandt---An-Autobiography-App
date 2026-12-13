@@ -46,7 +46,7 @@ object ProactiveMessageDetector {
         if (meridiem == "am" && hour == 12) hour = 0
         val cal = Calendar.getInstance().apply { timeInMillis = now }
         when {
-            Regex("""\btomorrow\b""", RegexOption.IGNORE_CASE).containsMatchIn(text) -> add(Calendar.DAY_OF_YEAR, 1)
+            Regex("""\btomorrow\b""", RegexOption.IGNORE_CASE).containsMatchIn(text) -> cal.add(Calendar.DAY_OF_YEAR, 1)
             Regex("""\btoday\b|\btonight\b""", RegexOption.IGNORE_CASE).containsMatchIn(text) -> Unit
             else -> return null
         }
