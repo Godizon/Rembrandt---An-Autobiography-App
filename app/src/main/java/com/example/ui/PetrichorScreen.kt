@@ -124,9 +124,10 @@ fun PetrichorScreen(
     var speakingMessageId by remember { mutableStateOf<String?>(null) }
     var ttsReady by remember { mutableStateOf(false) }
     var isListening by remember { mutableStateOf(false) }
+    var speechRecognizer by remember { mutableStateOf<SpeechRecognizer?>(null) }
     var speechStatus by remember { mutableStateOf<String?>(null) }
     val speechPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
-        if (granted) startLocalEnglishRecognition(context, { isListening = it }, { inputText = it }, { speechStatus = it })
+        if (granted) speechRecognizer = startLocalEnglishRecognition(context, { isListening = it }, { inputText = it }, { speechStatus = it })
         else speechStatus = "Microphone permission is required for voice typing."
     }
     val listState = rememberLazyListState()
@@ -450,10 +451,13 @@ fun PetrichorScreen(
                     IconButton(
                         onClick = {
                             if (isListening) {
+                                speechRecognizer?.cancel()
+                                speechRecognizer?.destroy()
+                                speechRecognizer = null
                                 isListening = false
                                 speechStatus = "Listening stopped."
                             } else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                                startLocalEnglishRecognition(context, { isListening = it }, { inputText = it }, { speechStatus = it })
+                                speechRecognizer = startLocalEnglishRecognition(context, { isListening = it }, { inputText = it }, { speechStatus = it })
                             } else speechPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                         },
                         enabled = !llmStatus.isGenerating
@@ -732,10 +736,10 @@ private fun startLocalEnglishRecognition(
     onListening: (Boolean) -> Unit,
     onText: (String) -> Unit,
     onStatus: (String?) -> Unit
-) {
+): SpeechRecognizer? {
     if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) {
         onStatus("On-device English speech recognition isn't available on this phone. No cloud fallback was used.")
-        return
+        return null
     }
     try {
         val recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
@@ -768,8 +772,10 @@ private fun startLocalEnglishRecognition(
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
         }
         recognizer.startListening(intent)
+        return recognizer
     } catch (error: Exception) {
         onListening(false)
-        onStatus("Couldn't start on-device voice typing: " + (error.localizedMessage ?: "speech service unavailable"))
+        onStatus("Could not start on-device voice typing: " + (error.localizedMessage ?: "speech service unavailable"))
+        return null
     }
 }
