@@ -135,6 +135,9 @@ class RembrandtViewModel @JvmOverloads constructor(
     private val audioPlayer = AudioPlayerHelper()
     private val localLlm = LocalLlmManager(appContext)
     private var amplitudeJob: Job? = null
+    private var pendingReplySource: CapturedNotificationEntity? = null
+    private var pendingReplyEmailAddress: String = ""
+    private var pendingReplyKind: String = ""
 
     private val _selectedDayKey = MutableStateFlow(currentDayKey())
     val selectedDayKey: StateFlow<String> = _selectedDayKey.asStateFlow()
@@ -1133,6 +1136,17 @@ class RembrandtViewModel @JvmOverloads constructor(
 
         _petrichorMessages.update { it + PetrichorChatMessage(isUser = true, text = query) }
 
+        val replySource = pendingReplySource
+        if (replySource != null) {
+            val replyKind = pendingReplyKind
+            val replyEmail = pendingReplyEmailAddress
+            pendingReplySource = null
+            pendingReplyEmailAddress = ""
+            pendingReplyKind = ""
+            draftCommunication(query, replySource, replyEmail, replyKind)
+            return
+        }
+
         // Keep the deterministic path for explicit memory commands, including Instant Memory mode.
         val explicitIntent = PetrichorActionRouter.parse(query)
         if (explicitIntent is PetrichorActionIntent.CaptureMemory) {
@@ -1252,28 +1266,47 @@ class RembrandtViewModel @JvmOverloads constructor(
         }
     }
 
+    private fun beginReplyDraft(source: CapturedNotificationEntity, kind: String, emailAddress: String = "") {
+        pendingReplySource = source
+        pendingReplyEmailAddress = emailAddress
+        pendingReplyKind = kind
+        _petrichorMessages.update {
+            it + PetrichorChatMessage(
+                isUser = false,
+                text = "Replying to \${source.senderOrTitle}:\n“\${source.contentText.take(500)}”\n\nWhat would you like to say? Type your own wording or describe the reply you want me to write. I won't open WhatsApp, SMS or email until you approve the draft.",
+                sourceTag = "Petrichor · Reply setup"
+            )
+        }
+    }
+
     fun draftReplyToNotification(notification: CapturedNotificationEntity) {
-        val channel = when {
+        val kind = when {
             notification.packageName == "com.whatsapp" || notification.packageName == "com.whatsapp.w4b" -> "WhatsApp reply"
             notification.category == NotificationCategory.EMAIL.name -> "email reply"
             else -> "SMS reply"
         }
-        val instruction = "Draft a concise, natural $channel to ${notification.senderOrTitle}. Respond to this exact message: ${notification.contentText}. Do not invent details."
-        draftCommunication(instruction, notification)
+        beginReplyDraft(notification, kind)
     }
 
     fun draftReplyToEmail(email: GmailMessageEntity) {
-        val source = CapturedNotificationEntity(packageName = "com.google.android.gm", appLabel = "Gmail", category = NotificationCategory.EMAIL.name, senderOrTitle = email.senderName, contentText = "Subject: ${email.subject}\n${email.bodyText.ifBlank { email.snippet }}")
-        draftCommunication("Draft an email reply to ${email.senderName} about ${email.subject}. Reply naturally to the message.", source, email.senderEmail)
+        val source = CapturedNotificationEntity(
+            packageName = "com.google.android.gm", appLabel = "Gmail",
+            category = NotificationCategory.EMAIL.name, senderOrTitle = email.senderName,
+            contentText = "Subject: \${email.subject}\n\${email.bodyText.ifBlank { email.snippet }}"
+        )
+        beginReplyDraft(source, "email reply", email.senderEmail)
     }
 
     fun draftReplyToSms(sms: SmsRecordEntity) {
-        val source = CapturedNotificationEntity(packageName = "com.google.android.apps.messaging", appLabel = "SMS", category = NotificationCategory.MESSAGE.name, senderOrTitle = sms.address, contentText = sms.body)
-        draftCommunication("Draft an SMS reply to ${sms.address}. Respond naturally to this text.", source)
+        val source = CapturedNotificationEntity(
+            packageName = "com.google.android.apps.messaging", appLabel = "SMS",
+            category = NotificationCategory.MESSAGE.name, senderOrTitle = sms.address, contentText = sms.body
+        )
+        beginReplyDraft(source, "SMS reply")
     }
 
-    private fun draftCommunication(query: String, sourceNotification: CapturedNotificationEntity? = null, emailAddress: String = "") {
-        val request = CommunicationDraftRequest.parse(query) ?: return
+    private fun draftCommunication(query: String, sourceNotification: CapturedNotificationEntity? = null, emailAddress: String = "", kindOverride: String = "") {
+        val request = CommunicationDraftRequest.parse(query) ?: CommunicationDraftRequest(kindOverride).takeIf { kindOverride.isNotBlank() } ?: return
         if (localLlm.status.value.isGenerating) {
             _petrichorMessages.update { it + PetrichorChatMessage(isUser = false, text = "Petrichor is finishing another task. Please try Draft Reply again in a moment.", sourceTag = "Petrichor · Busy") }
             return
@@ -1343,7 +1376,7 @@ class RembrandtViewModel @JvmOverloads constructor(
                         _petrichorMessages.update { messages ->
                             messages.map { msg ->
                                 if (msg.sourceTag == "Petrichor · Waiting for model" && msg.isStreaming) {
-                                    msg.copy(text = "Draft prepared:\\n\\n$body\\n\\n" + if (opened) "A compose/share screen was opened. Review and edit before sending; nothing has been sent." else "I couldn't open a compatible app. You can copy this draft; nothing has been sent.", sourceTag = "Petrichor · Draft ready", isStreaming = false)
+                                    msg.copy(text = "Draft prepared:\n\n$body\n\n" + if (opened) "A compose/share screen was opened. Review and edit before sending; nothing has been sent." else "I couldn't open a compatible app. You can copy this draft; nothing has been sent.", sourceTag = "Petrichor · Draft ready", isStreaming = false)
                                 } else msg
                             }
                         }
