@@ -48,6 +48,8 @@ import com.example.system.LocalLlmManager
 import com.example.system.LocalLlmStatus
 import com.example.system.LocationHelper
 import com.example.system.MediaStorageHelper
+import com.example.system.PetrichorReminderScheduler
+import com.example.system.ScheduledPetrichorReminder
 import com.example.system.MissedReplyReceiver
 import com.example.system.RembrandtNotificationListener
 import com.example.system.SmsScanner
@@ -64,6 +66,9 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.io.File
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
 import java.util.UUID
 
 data class PermissionHealth(
@@ -1094,10 +1099,19 @@ class RembrandtViewModel @JvmOverloads constructor(
                 onTokenChunk = {},
                 onCompleted = { result ->
                     val intent = result.getOrNull()?.let(PetrichorActionRouter::parseModelDecision)
-                    if (intent is PetrichorActionIntent.CaptureMemory) {
-                        savePetrichorMemory(intent)
-                    } else {
-                        viewModelScope.launch {
+                    when (intent) {
+                        is PetrichorActionIntent.CaptureMemory -> savePetrichorMemory(intent)
+                        is PetrichorActionIntent.CreateReminder -> schedulePetrichorReminder(intent)
+                        is PetrichorActionIntent.NeedsClarification -> {
+                            _petrichorMessages.update {
+                                it + PetrichorChatMessage(
+                                    isUser = false,
+                                    text = intent.question,
+                                    sourceTag = "Petrichor · Clarification"
+                                )
+                            }
+                        }
+                        null -> viewModelScope.launch {
                             // The classifier and answer share the single local inference engine.
                             while (localLlm.status.value.isGenerating) delay(40)
                             continuePetrichorChat(query)
@@ -1141,6 +1155,37 @@ class RembrandtViewModel @JvmOverloads constructor(
                         isUser = false,
                         text = "I couldn't save that memory: ${error.localizedMessage ?: "storage error"}.",
                         sourceTag = "Petrichor · App Action"
+                    )
+                }
+            }
+        }
+    }
+
+    private fun schedulePetrichorReminder(intent: PetrichorActionIntent.CreateReminder) {
+        viewModelScope.launch {
+            runCatching {
+                val reminder = ScheduledPetrichorReminder(
+                    id = UUID.randomUUID().toString(),
+                    title = intent.title,
+                    triggerAtMillis = intent.triggerAtMillis
+                )
+                PetrichorReminderScheduler.schedule(appContext, reminder)
+                val whenText = SimpleDateFormat("EEE, MMM d 'at' h:mm a", Locale.getDefault())
+                    .format(Date(intent.triggerAtMillis))
+                _statusBanner.value = "Petrichor reminder scheduled"
+                _petrichorMessages.update {
+                    it + PetrichorChatMessage(
+                        isUser = false,
+                        text = "Reminder set: ${intent.title} — ${whenText}.",
+                        sourceTag = "Petrichor · Reminder"
+                    )
+                }
+            }.onFailure { error ->
+                _petrichorMessages.update {
+                    it + PetrichorChatMessage(
+                        isUser = false,
+                        text = "I couldn't schedule that reminder: ${error.localizedMessage ?: "unknown error"}.",
+                        sourceTag = "Petrichor · Reminder"
                     )
                 }
             }
