@@ -15,6 +15,8 @@ import com.example.system.CallLogRecord
 import com.example.data.local.currentDayKey
 import com.example.data.local.formatTimeShort
 import java.util.Locale
+import java.text.SimpleDateFormat
+import java.util.Date
 
 data class LocalModelPreset(
     val id: String,
@@ -175,7 +177,7 @@ object PetrichorMemoryContext {
                 relevantCalls.forEach { call ->
                     val who = callDisplayName(call)
                     val duration = if (call.durationSeconds > 0) " · ${call.durationSeconds}s" else ""
-                    appendLine("- $who · ${call.directionLabel} · ${formatTimeShort(call.timestamp)}$duration")
+                    appendLine("- $who · ${call.directionLabel} · ${SimpleDateFormat("MMM d, yyyy h:mm a", Locale.getDefault()).format(Date(call.timestamp))}$duration")
                 }
             }
             if (rankedEmails.isNotEmpty()) {
@@ -250,7 +252,7 @@ $userMessage
                     matchedCalls.forEach { call ->
                         val who = call.cachedName.ifBlank { call.number }
                         val duration = if (call.durationSeconds > 0) " · ${call.durationSeconds}s" else ""
-                        appendLine("• $who — ${call.directionLabel} — ${formatTimeShort(call.timestamp)}$duration")
+                        appendLine("• $who — ${call.directionLabel} — ${SimpleDateFormat("MMM d, yyyy h:mm a", Locale.getDefault()).format(Date(call.timestamp))}$duration")
                     }
                 }.trim()
             }
