@@ -1232,6 +1232,7 @@ class RembrandtViewModel @JvmOverloads constructor(
             val allMemories = repository.getAllMemories()
             val callLogs = if (CallLogScanner.hasPermission(appContext)) CallLogScanner.readRecent(appContext) else emptyList()
             val todayKey = currentDayKey()
+            val capturedSignals = repository.getCapturedSignalsSince(System.currentTimeMillis() - 3L * 86_400_000L)
             val brief = PetrichorMemoryContext.buildContextBrief(
                 query = query,
                 memories = allMemories,
@@ -1242,6 +1243,7 @@ class RembrandtViewModel @JvmOverloads constructor(
                 placeTasks = placeTasks.value,
                 knownPeople = knownPeople.value,
                 callLogs = callLogs,
+                capturedSignals = capturedSignals,
                 dayKey = todayKey
             )
 

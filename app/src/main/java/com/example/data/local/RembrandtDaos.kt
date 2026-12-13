@@ -50,6 +50,9 @@ interface DigestDao {
 
 @Dao
 interface NotificationDao {
+    @Query("SELECT * FROM captured_notifications WHERE timestamp >= :sinceMillis ORDER BY timestamp DESC")
+    suspend fun getCapturedSignalsSince(sinceMillis: Long): List<CapturedNotificationEntity>
+
     @Query("SELECT * FROM captured_notifications WHERE dayKey = :dayKey ORDER BY timestamp DESC")
     fun observeNotificationsForDay(dayKey: String): Flow<List<CapturedNotificationEntity>>
 

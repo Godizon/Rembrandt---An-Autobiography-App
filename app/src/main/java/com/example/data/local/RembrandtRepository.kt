@@ -225,6 +225,11 @@ class RembrandtRepository(
         )
     }
 
+    suspend fun getCapturedSignalsSince(sinceMillis: Long): List<CapturedNotificationEntity> =
+        withContext(Dispatchers.IO) {
+            db.notificationDao().getCapturedSignalsSince(sinceMillis)
+        }
+
     suspend fun getAllUnrepliedMessages(): List<CapturedNotificationEntity> =
         withContext(Dispatchers.IO) {
             db.notificationDao().getAllUnrepliedMessages()
@@ -414,7 +419,7 @@ class RembrandtRepository(
             db.notificationDao().markDaySummarized(dayKey)
 
             // Prune summarized raw notifications older than configured retention days
-            val retentionDays = prefs.currentSettings().autoPruneDays.coerceAtLeast(1)
+            val retentionDays = prefs.currentSettings().autoPruneDays.coerceAtLeast(3)
             val cutoff = System.currentTimeMillis() - (retentionDays * 86_400_000L)
             db.notificationDao().pruneOlderThan(cutoff)
 
