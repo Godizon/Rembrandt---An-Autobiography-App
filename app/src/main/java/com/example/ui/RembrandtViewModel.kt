@@ -1078,18 +1078,49 @@ class RembrandtViewModel @JvmOverloads constructor(
         val query = rawQuery.trim()
         if (query.isBlank() || localLlm.status.value.isGenerating) return
 
-        val userBubble = PetrichorChatMessage(isUser = true, text = query)
-        val actionIntent = PetrichorActionRouter.parse(query)
-        if (actionIntent is PetrichorActionIntent.CaptureMemory) {
-            _petrichorMessages.update { it + userBubble }
-            viewModelScope.launch {
+        _petrichorMessages.update { it + PetrichorChatMessage(isUser = true, text = query) }
+
+        // Keep the deterministic path for explicit memory commands, including Instant Memory mode.
+        val explicitIntent = PetrichorActionRouter.parse(query)
+        if (explicitIntent is PetrichorActionIntent.CaptureMemory) {
+            savePetrichorMemory(explicitIntent)
+            return
+        }
+
+        // With a local model loaded, ask it for a strict structured intent before normal chat.
+        if (localLlm.status.value.isLoaded) {
+            localLlm.generateReply(
+                prompt = PetrichorActionRouter.buildClassificationPrompt(query),
+                onTokenChunk = {},
+                onCompleted = { result ->
+                    val intent = result.getOrNull()?.let(PetrichorActionRouter::parseModelDecision)
+                    if (intent is PetrichorActionIntent.CaptureMemory) {
+                        savePetrichorMemory(intent)
+                    } else {
+                        viewModelScope.launch {
+                            // The classifier and answer share the single local inference engine.
+                            while (localLlm.status.value.isGenerating) delay(40)
+                            continuePetrichorChat(query)
+                        }
+                    }
+                }
+            )
+            return
+        }
+
+        continuePetrichorChat(query)
+    }
+
+    private fun savePetrichorMemory(intent: PetrichorActionIntent.CaptureMemory) {
+        viewModelScope.launch {
+            runCatching {
                 val now = System.currentTimeMillis()
                 val day = currentDayKey(now)
                 repository.saveMemory(
                     MemoryEntryEntity(
                         type = MemoryType.NOTE.name,
-                        title = actionIntent.title,
-                        body = actionIntent.body,
+                        title = intent.title,
+                        body = intent.body,
                         sourceApp = "Petrichor",
                         dayKey = day,
                         createdAt = now
@@ -1100,15 +1131,23 @@ class RembrandtViewModel @JvmOverloads constructor(
                 _petrichorMessages.update {
                     it + PetrichorChatMessage(
                         isUser = false,
-                        text = "I've saved this to your timeline as a memory: " + actionIntent.title + ".",
+                        text = "I've saved this to your timeline as a memory: ${intent.title}.",
+                        sourceTag = "Petrichor · App Action"
+                    )
+                }
+            }.onFailure { error ->
+                _petrichorMessages.update {
+                    it + PetrichorChatMessage(
+                        isUser = false,
+                        text = "I couldn't save that memory: ${error.localizedMessage ?: "storage error"}.",
                         sourceTag = "Petrichor · App Action"
                     )
                 }
             }
-            return
         }
-        _petrichorMessages.update { it + userBubble }
+    }
 
+    private fun continuePetrichorChat(query: String) {
         viewModelScope.launch {
             val allMemories = repository.getAllMemories()
             val todayKey = currentDayKey()
