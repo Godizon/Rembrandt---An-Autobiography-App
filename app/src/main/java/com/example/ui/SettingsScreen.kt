@@ -1,5 +1,7 @@
 package com.example.ui
 
+import com.example.BuildConfig
+
 import android.Manifest
 import android.content.Intent
 import android.net.Uri
@@ -478,6 +480,15 @@ fun SettingsScreen(
                     }
                 }
             }
+        }
+
+        item {
+            Text(
+                text = "Rembrandt  •  v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
+                modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp)
+            )
         }
     }
 }
