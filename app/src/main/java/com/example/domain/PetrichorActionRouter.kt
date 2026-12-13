@@ -22,7 +22,7 @@ object PetrichorActionRouter {
         Current epoch milliseconds: $nowMillis
         User device time zone: $timeZone
         For an explicit reminder request with a clearly resolvable future date AND time, return:
-        {"action":"create_reminder","title":"short reminder text","triggerAtMillis":1735689600000}
+        {"action":"create_reminder","title":"short reminder text","triggerAtMillis":${nowMillis + 3_600_000L}}
         Convert the requested local date/time into epoch milliseconds using the supplied device time zone.
         Do not guess missing or vague times such as tomorrow morning, later, or next week. For those return:
         {"action":"needs_clarification","question":"Ask one concise question for the missing date or time"}.
