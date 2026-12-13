@@ -73,6 +73,7 @@ class BootReceiver : BroadcastReceiver() {
                     settings.eveningDigestMinute
                 )
                 GeofenceManager.syncGeofences(context)
+                PetrichorReminderScheduler.reschedulePending(context)
 
                 val repo = RembrandtRepository(context)
                 val now = System.currentTimeMillis()
