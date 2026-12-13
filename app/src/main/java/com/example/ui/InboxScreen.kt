@@ -702,7 +702,7 @@ fun InboxScreen(
                             Column(Modifier.weight(1f)) {
                                 Text("Call History", style = MaterialTheme.typography.titleLarge)
                                 Text(
-                                    if (hasCallLogPermission) "Recent call metadata stored locally on this device."
+                                    if (hasCallLogPermission) "Read recent call metadata from this device; it is not uploaded."
                                     else "Grant call history permission to view recent calls.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
