@@ -1301,6 +1301,7 @@ class RembrandtViewModel @JvmOverloads constructor(
                     gmailMessages = gmailMessages.value,
                     placeTasks = placeTasks.value,
                     knownPeople = knownPeople.value,
+                    callLogs = callLogs,
                     dayKey = todayKey
                 )
                 _petrichorMessages.update {
