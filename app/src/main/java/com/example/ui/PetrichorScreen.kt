@@ -116,6 +116,8 @@ fun PetrichorScreen(
     onUnloadModel: () -> Unit,
     onSetPreferGpu: (Boolean) -> Unit,
     onDeleteModel: (String) -> Unit,
+    startVoiceOnOpen: Boolean = false,
+    onAssistantVoiceStarted: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -154,6 +156,25 @@ fun PetrichorScreen(
 
     LaunchedEffect(Unit) {
         onEnsureModelLoaded()
+    }
+
+    LaunchedEffect(startVoiceOnOpen) {
+        if (startVoiceOnOpen) {
+            onAssistantVoiceStarted()
+            val hasMicPermission = ContextCompat.checkSelfPermission(
+                context, Manifest.permission.RECORD_AUDIO
+            ) == PackageManager.PERMISSION_GRANTED
+            if (hasMicPermission) {
+                speechRecognizer = startLocalEnglishRecognition(
+                    context,
+                    { isListening = it },
+                    { inputText = it },
+                    { speechStatus = it }
+                )
+            } else {
+                speechPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            }
+        }
     }
 
     LaunchedEffect(messages.size, messages.lastOrNull()?.text) {
