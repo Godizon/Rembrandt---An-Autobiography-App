@@ -225,6 +225,11 @@ class RembrandtRepository(
         )
     }
 
+    suspend fun getCapturedSignalsSince(sinceMillis: Long): List<CapturedNotificationEntity> =
+        withContext(Dispatchers.IO) {
+            db.notificationDao().getCapturedSignalsSince(sinceMillis)
+        }
+
     suspend fun getAllUnrepliedMessages(): List<CapturedNotificationEntity> =
         withContext(Dispatchers.IO) {
             db.notificationDao().getAllUnrepliedMessages()
