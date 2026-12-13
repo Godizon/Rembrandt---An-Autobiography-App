@@ -196,7 +196,7 @@ fun PetrichorScreen(
     }
 
     Scaffold(
-        modifier = modifier.fillMaxSize(),
+        modifier = modifier.fillMaxSize().imePadding(),
         topBar = {
             TopAppBar(
                 navigationIcon = {
@@ -453,7 +453,7 @@ fun PetrichorScreen(
             Surface(
                 tonalElevation = 2.dp,
                 color = MaterialTheme.colorScheme.surface,
-                modifier = Modifier.fillMaxWidth().imePadding()
+                modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
                     modifier = Modifier
