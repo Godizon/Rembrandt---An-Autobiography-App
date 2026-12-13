@@ -1274,11 +1274,30 @@ class RembrandtViewModel @JvmOverloads constructor(
 
     private fun draftCommunication(query: String, sourceNotification: CapturedNotificationEntity? = null, emailAddress: String = "") {
         val request = CommunicationDraftRequest.parse(query) ?: return
-        if (!localLlm.status.value.isLoaded) {
-            _petrichorMessages.update { it + PetrichorChatMessage(isUser = false, text = "Load your on-device LLM first to draft privately.", sourceTag = "Petrichor · Drafting") }
+        if (localLlm.status.value.isGenerating) {
+            _petrichorMessages.update { it + PetrichorChatMessage(isUser = false, text = "Petrichor is finishing another task. Please try Draft Reply again in a moment.", sourceTag = "Petrichor · Busy") }
             return
         }
+        _petrichorMessages.update {
+            it + PetrichorChatMessage(isUser = false, text = "Preparing a private ${request.kind} draft… I'll start as soon as the on-device model is ready.", sourceTag = "Petrichor · Waiting for model", isStreaming = true)
+        }
+        ensureSavedLocalModelLoaded()
         viewModelScope.launch {
+            var waitedMs = 0L
+            while (!localLlm.status.value.isLoaded && localLlm.status.value.errorMessage == null && waitedMs < 120_000L) {
+                delay(250)
+                waitedMs += 250L
+            }
+            if (!localLlm.status.value.isLoaded) {
+                _petrichorMessages.update { messages ->
+                    messages.map { msg ->
+                        if (msg.sourceTag == "Petrichor · Waiting for model" && msg.isStreaming) {
+                            msg.copy(text = localLlm.status.value.errorMessage ?: "The on-device model did not become ready. Open the model control above and load Gemma/Qwen, then try Draft Reply again.", sourceTag = "Petrichor · Model unavailable", isStreaming = false)
+                        } else msg
+                    }
+                }
+                return@launch
+            }
             val signals = repository.getCapturedSignalsSince(System.currentTimeMillis() - 3L * 86_400_000L)
             val brief = PetrichorMemoryContext.buildContextBrief(
                 query = query, memories = repository.getAllMemories(), expenses = expenses.value,
@@ -1305,7 +1324,7 @@ class RembrandtViewModel @JvmOverloads constructor(
                         val intent = when (request.kind) {
                             "email", "email reply" -> Intent(Intent.ACTION_SEND).apply {
                                 type = "message/rfc822"
-                                putExtra(Intent.EXTRA_SUBJECT, if (sourceNotification != null) "Re: ${sourceNotification.senderOrTitle}" else request.subjectHint)
+                                putExtra(Intent.EXTRA_SUBJECT, if (sourceNotification != null) "Re: __SENDER__" else request.subjectHint)
                                 if (emailAddress.isNotBlank()) putExtra(Intent.EXTRA_EMAIL, arrayOf(emailAddress))
                                 putExtra(Intent.EXTRA_TEXT, body)
                             }
@@ -1313,21 +1332,28 @@ class RembrandtViewModel @JvmOverloads constructor(
                                 type = "text/plain"; putExtra(Intent.EXTRA_TEXT, body)
                                 setPackage(if (sourceNotification?.packageName == "com.whatsapp.w4b") "com.whatsapp.w4b" else "com.whatsapp")
                             }
-                            else -> if (sourceNotification?.packageName == "com.google.android.apps.messaging") Intent(Intent.ACTION_SENDTO).apply { data = Uri.parse("smsto:${Uri.encode(sourceNotification.senderOrTitle)}"); putExtra("sms_body", body) } else Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, body) }
+                            else -> if (sourceNotification?.packageName == "com.google.android.apps.messaging") Intent(Intent.ACTION_SENDTO).apply {
+                                data = Uri.parse("smsto:${Uri.encode(sourceNotification.senderOrTitle)}")
+                                putExtra("sms_body", body)
+                            } else Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, body) }
                         }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         val opened = runCatching {
                             appContext.startActivity(Intent.createChooser(intent, "Review your ${request.kind}").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
                         }.isSuccess
-                        _petrichorMessages.update {
-                            it + PetrichorChatMessage(
-                                isUser = false,
-                                text = "Draft prepared:\\n\\n$body\\n\\n" + if (opened) "A compose/share screen was opened. Review and edit before sending; nothing has been sent." else "I couldn't open a compatible app. You can copy this draft; nothing has been sent.",
-                                sourceTag = "Petrichor · Draft ready"
-                            )
+                        _petrichorMessages.update { messages ->
+                            messages.map { msg ->
+                                if (msg.sourceTag == "Petrichor · Waiting for model" && msg.isStreaming) {
+                                    msg.copy(text = "Draft prepared:\\n\\n$body\\n\\n" + if (opened) "A compose/share screen was opened. Review and edit before sending; nothing has been sent." else "I couldn't open a compatible app. You can copy this draft; nothing has been sent.", sourceTag = "Petrichor · Draft ready", isStreaming = false)
+                                } else msg
+                            }
                         }
                     }
                 }.onFailure { error ->
-                    _petrichorMessages.update { it + PetrichorChatMessage(isUser = false, text = "Drafting failed: ${error.localizedMessage ?: "local model error"}.", sourceTag = "Petrichor · Drafting") }
+                    _petrichorMessages.update { messages ->
+                        messages.map { msg ->
+                            if (msg.sourceTag == "Petrichor · Waiting for model" && msg.isStreaming) msg.copy(text = "Drafting failed: ${error.localizedMessage ?: "local model error"}.", sourceTag = "Petrichor · Drafting failed", isStreaming = false) else msg
+                        }
+                    }
                 }
             })
         }
