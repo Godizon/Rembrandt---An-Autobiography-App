@@ -41,6 +41,7 @@ import com.example.system.AlertDispatcher
 import com.example.system.AudioPlayerHelper
 import com.example.system.CapturedPlace
 import com.example.system.ContactsHelper
+import com.example.system.CallLogScanner
 import com.example.system.EveningDigestReceiver
 import com.example.system.GeofenceManager
 import com.example.system.GmailSyncClient
@@ -79,7 +80,8 @@ data class PermissionHealth(
     val microphoneGranted: Boolean = false,
     val postNotificationsGranted: Boolean = true,
     val readSmsGranted: Boolean = false,
-    val readContactsGranted: Boolean = false
+    val readContactsGranted: Boolean = false,
+    val readCallLogGranted: Boolean = false
 )
 
 data class PendingUpiDraft(
@@ -268,7 +270,8 @@ class RembrandtViewModel @JvmOverloads constructor(
             microphoneGranted = micGranted,
             postNotificationsGranted = postNotifGranted,
             readSmsGranted = SmsScanner.hasReadSmsPermission(appContext),
-            readContactsGranted = contactsGranted
+            readContactsGranted = contactsGranted,
+            readCallLogGranted = CallLogScanner.hasPermission(appContext)
         )
         if (notifGranted) {
             if (RembrandtNotificationListener.isListenerBound.value) {
@@ -1202,6 +1205,7 @@ class RembrandtViewModel @JvmOverloads constructor(
     private fun continuePetrichorChat(query: String) {
         viewModelScope.launch {
             val allMemories = repository.getAllMemories()
+            val callLogs = if (CallLogScanner.hasPermission(appContext)) CallLogScanner.readRecent(appContext) else emptyList()
             val todayKey = currentDayKey()
             val brief = PetrichorMemoryContext.buildContextBrief(
                 query = query,
@@ -1212,6 +1216,7 @@ class RembrandtViewModel @JvmOverloads constructor(
                 gmailMessages = gmailMessages.value,
                 placeTasks = placeTasks.value,
                 knownPeople = knownPeople.value,
+                callLogs = callLogs,
                 dayKey = todayKey
             )
 
@@ -1250,6 +1255,7 @@ class RembrandtViewModel @JvmOverloads constructor(
                                     gmailMessages = gmailMessages.value,
                                     placeTasks = placeTasks.value,
                                     knownPeople = knownPeople.value,
+                                    callLogs = callLogs,
                                     dayKey = todayKey
                                 )
                             }
@@ -1268,6 +1274,7 @@ class RembrandtViewModel @JvmOverloads constructor(
                                 gmailMessages = gmailMessages.value,
                                 placeTasks = placeTasks.value,
                                 knownPeople = knownPeople.value,
+                                callLogs = callLogs,
                                 dayKey = todayKey
                             )
                             _petrichorMessages.update { msgs ->
