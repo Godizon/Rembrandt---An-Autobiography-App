@@ -33,6 +33,8 @@ import com.example.data.local.currentDayKey
 import com.example.domain.DeviceContact
 import com.example.domain.EmailCategorizer
 import com.example.domain.PetrichorMemoryContext
+import com.example.domain.PetrichorActionIntent
+import com.example.domain.PetrichorActionRouter
 import com.example.domain.LocalModelPreset
 import com.example.domain.NotificationParsers
 import com.example.system.AlertDispatcher
@@ -1077,6 +1079,34 @@ class RembrandtViewModel @JvmOverloads constructor(
         if (query.isBlank() || localLlm.status.value.isGenerating) return
 
         val userBubble = PetrichorChatMessage(isUser = true, text = query)
+        val actionIntent = PetrichorActionRouter.parse(query)
+        if (actionIntent is PetrichorActionIntent.CaptureMemory) {
+            _petrichorMessages.update { it + userBubble }
+            viewModelScope.launch {
+                val now = System.currentTimeMillis()
+                val day = currentDayKey(now)
+                repository.saveMemory(
+                    MemoryEntryEntity(
+                        type = MemoryType.NOTE.name,
+                        title = actionIntent.title,
+                        body = actionIntent.body,
+                        sourceApp = "Petrichor",
+                        dayKey = day,
+                        createdAt = now
+                    )
+                )
+                _selectedDayKey.value = day
+                _statusBanner.value = "Memory saved from Petrichor"
+                _petrichorMessages.update {
+                    it + PetrichorChatMessage(
+                        isUser = false,
+                        text = "I've saved this to your timeline as a memory: " + actionIntent.title + ".",
+                        sourceTag = "Petrichor · App Action"
+                    )
+                }
+            }
+            return
+        }
         _petrichorMessages.update { it + userBubble }
 
         viewModelScope.launch {
