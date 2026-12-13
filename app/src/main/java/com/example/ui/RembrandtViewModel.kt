@@ -1,0 +1,1285 @@
+package com.example.ui
+
+import android.Manifest
+import android.app.Application
+import android.content.pm.PackageManager
+import android.net.Uri
+import android.os.Build
+import android.provider.Settings
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.example.data.local.AppFilter
+import com.example.data.local.CapturedNotificationEntity
+import com.example.data.local.ChecklistItem
+import com.example.data.local.ContactWatchRuleEntity
+import com.example.data.local.DailyDigestEntity
+import com.example.data.local.DeliveryMode
+import com.example.data.local.EmailGenre
+import com.example.data.local.ExpenseSplitEntity
+import com.example.data.local.GmailMessageEntity
+import com.example.data.local.KnownPersonEntity
+import com.example.data.local.MemoryEntryEntity
+import com.example.data.local.MemoryType
+import com.example.data.local.NotificationCategory
+import com.example.data.local.PlaceTaskEntity
+import com.example.data.local.RembrandtPreferences
+import com.example.data.local.RembrandtRepository
+import com.example.data.local.RembrandtSettings
+import com.example.data.local.SmsCategory
+import com.example.data.local.SmsRecordEntity
+import com.example.data.local.SplitMode
+import com.example.data.local.currentDayKey
+import com.example.domain.DeviceContact
+import com.example.domain.EmailCategorizer
+import com.example.domain.PetrichorMemoryContext
+import com.example.domain.LocalModelPreset
+import com.example.domain.NotificationParsers
+import com.example.system.AlertDispatcher
+import com.example.system.AudioPlayerHelper
+import com.example.system.CapturedPlace
+import com.example.system.ContactsHelper
+import com.example.system.EveningDigestReceiver
+import com.example.system.GeofenceManager
+import com.example.system.GmailSyncClient
+import com.example.system.LocalLlmManager
+import com.example.system.LocalLlmStatus
+import com.example.system.LocationHelper
+import com.example.system.MediaStorageHelper
+import com.example.system.MissedReplyReceiver
+import com.example.system.RembrandtNotificationListener
+import com.example.system.SmsScanner
+import com.example.system.VoiceRecorderHelper
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import java.io.File
+import java.util.UUID
+
+data class PermissionHealth(
+    val notificationAccess: Boolean = false,
+    val overlayGranted: Boolean = false,
+    val foregroundLocation: Boolean = false,
+    val backgroundLocation: Boolean = false,
+    val microphoneGranted: Boolean = false,
+    val postNotificationsGranted: Boolean = true,
+    val readSmsGranted: Boolean = false,
+    val readContactsGranted: Boolean = false
+)
+
+data class PendingUpiDraft(
+    val merchant: String,
+    val upiApp: String,
+    val amount: Double,
+    val peopleCount: Int = 2,
+    val participants: String = ""
+)
+
+data class PetrichorChatMessage(
+    val id: String = UUID.randomUUID().toString(),
+    val isUser: Boolean,
+    val text: String,
+    val timestamp: Long = System.currentTimeMillis(),
+    val sourceTag: String = "",
+    val isStreaming: Boolean = false
+)
+
+typealias JarvisChatMessage = PetrichorChatMessage
+
+@OptIn(ExperimentalCoroutinesApi::class)
+class RembrandtViewModel @JvmOverloads constructor(
+    application: Application,
+    private val repository: RembrandtRepository = RembrandtRepository(application)
+) : AndroidViewModel(application) {
+
+    private val appContext = application.applicationContext
+    private val voiceRecorder = VoiceRecorderHelper(appContext)
+    private val audioPlayer = AudioPlayerHelper()
+    private val localLlm = LocalLlmManager(appContext)
+    private var amplitudeJob: Job? = null
+
+    private val _selectedDayKey = MutableStateFlow(currentDayKey())
+    val selectedDayKey: StateFlow<String> = _selectedDayKey.asStateFlow()
+
+    private val _searchQuery = MutableStateFlow("")
+    val searchQuery: StateFlow<String> = _searchQuery.asStateFlow()
+
+    private val _statusBanner = MutableStateFlow<String?>(null)
+    val statusBanner: StateFlow<String?> = _statusBanner.asStateFlow()
+
+    private val _permissionHealth = MutableStateFlow(PermissionHealth())
+    val permissionHealth: StateFlow<PermissionHealth> = _permissionHealth.asStateFlow()
+
+    private val _isRecording = MutableStateFlow(false)
+    val isRecording: StateFlow<Boolean> = _isRecording.asStateFlow()
+
+    private val _recordingAmplitude = MutableStateFlow(0.1f)
+    val recordingAmplitude: StateFlow<Float> = _recordingAmplitude.asStateFlow()
+
+    private val _recordingSeconds = MutableStateFlow(0)
+    val recordingSeconds: StateFlow<Int> = _recordingSeconds.asStateFlow()
+
+    private val _playingAudioPath = MutableStateFlow<String?>(null)
+    val playingAudioPath: StateFlow<String?> = _playingAudioPath.asStateFlow()
+
+    private val _currentPlace = MutableStateFlow<CapturedPlace?>(null)
+    val currentPlace: StateFlow<CapturedPlace?> = _currentPlace.asStateFlow()
+
+    private val _isFetchingLocation = MutableStateFlow(false)
+    val isFetchingLocation: StateFlow<Boolean> = _isFetchingLocation.asStateFlow()
+
+    private val _pendingUpiDraft = MutableStateFlow<PendingUpiDraft?>(null)
+    val pendingUpiDraft: StateFlow<PendingUpiDraft?> = _pendingUpiDraft.asStateFlow()
+
+    private val _sharedNoteDraft = MutableStateFlow<String?>(null)
+    val sharedNoteDraft: StateFlow<String?> = _sharedNoteDraft.asStateFlow()
+
+    private val _isScanningSms = MutableStateFlow(false)
+    val isScanningSms: StateFlow<Boolean> = _isScanningSms.asStateFlow()
+
+    private val _isSyncingGmail = MutableStateFlow(false)
+    val isSyncingGmail: StateFlow<Boolean> = _isSyncingGmail.asStateFlow()
+
+    private val _gmailSyncStatus = MutableStateFlow<String?>(null)
+    val gmailSyncStatus: StateFlow<String?> = _gmailSyncStatus.asStateFlow()
+
+    private val _gmailSyncRange = MutableStateFlow(GmailSyncClient.GmailSyncRange.RECENT_40)
+    val gmailSyncRange: StateFlow<GmailSyncClient.GmailSyncRange> = _gmailSyncRange.asStateFlow()
+
+    private val _deviceContacts = MutableStateFlow<List<DeviceContact>>(emptyList())
+    val deviceContacts: StateFlow<List<DeviceContact>> = _deviceContacts.asStateFlow()
+
+    val listenerConnected: StateFlow<Boolean> = RembrandtNotificationListener.isListenerBound
+
+    val localLlmStatus: StateFlow<LocalLlmStatus> = localLlm.status
+
+    private val _petrichorMessages = MutableStateFlow(
+        listOf(
+            PetrichorChatMessage(
+                isUser = false,
+                text = "Hey, I'm Petrichor — 100% private and running directly on your phone. Ask me about your expenses, splits, unreplied WhatsApp/Gmail chats, or saved notes right now in Instant Memory Mode, or tap the Brain chip above to download an open-weights .litertlm LLM (Qwen3 0.6B or Gemma 4 E2B) for full offline reasoning.",
+                sourceTag = "Instant Local Memory"
+            )
+        )
+    )
+    val petrichorMessages: StateFlow<List<PetrichorChatMessage>> = _petrichorMessages.asStateFlow()
+    val jarvisMessages: StateFlow<List<PetrichorChatMessage>> = petrichorMessages
+
+    val settings: StateFlow<RembrandtSettings> = repository.settingsFlow
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), RembrandtSettings())
+
+    val activeDays: StateFlow<List<String>> = repository.observeActiveDays()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val memories: StateFlow<List<MemoryEntryEntity>> = _searchQuery
+        .flatMapLatest { query ->
+            if (query.isBlank()) {
+                _selectedDayKey.flatMapLatest { day -> repository.observeMemoriesForDay(day) }
+            } else {
+                repository.searchMemories(query.trim())
+            }
+        }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val digest: StateFlow<DailyDigestEntity?> = _selectedDayKey
+        .flatMapLatest { day -> repository.observeDigestForDay(day) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    val dayNotifications: StateFlow<List<CapturedNotificationEntity>> = _selectedDayKey
+        .flatMapLatest { day -> repository.observeNotificationsForDay(day) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val unrepliedMessages: StateFlow<List<CapturedNotificationEntity>> =
+        repository.observeUnrepliedMessages()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val watchRules: StateFlow<List<ContactWatchRuleEntity>> =
+        repository.observeAllRules()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val expenses: StateFlow<List<ExpenseSplitEntity>> =
+        repository.observeAllExpenses()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val placeTasks: StateFlow<List<PlaceTaskEntity>> =
+        repository.observeAllPlaceTasks()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val smsRecords: StateFlow<List<SmsRecordEntity>> =
+        repository.observeAllSms()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val gmailMessages: StateFlow<List<GmailMessageEntity>> =
+        repository.observeAllGmailMessages()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    val knownPeople: StateFlow<List<KnownPersonEntity>> =
+        repository.observeAllPeople()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    init {
+        refreshPermissions()
+        viewModelScope.launch {
+            val s = RembrandtPreferences(appContext).currentSettings()
+            EveningDigestReceiver.scheduleDaily(appContext, s.eveningDigestHour, s.eveningDigestMinute)
+            GeofenceManager.syncGeofences(appContext)
+        }
+    }
+
+    fun refreshPermissions() {
+        val notifGranted = RembrandtNotificationListener.isAccessGranted(appContext)
+        if (notifGranted) {
+            RembrandtNotificationListener.requestRebindService(appContext)
+        }
+
+        val micGranted = ContextCompat.checkSelfPermission(
+            appContext, Manifest.permission.RECORD_AUDIO
+        ) == PackageManager.PERMISSION_GRANTED
+
+        val postNotifGranted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            ContextCompat.checkSelfPermission(
+                appContext, Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+        } else {
+            true
+        }
+
+        val contactsGranted = ContactsHelper.hasReadContactsPermission(appContext)
+        _permissionHealth.value = PermissionHealth(
+            notificationAccess = notifGranted,
+            overlayGranted = Settings.canDrawOverlays(appContext),
+            foregroundLocation = LocationHelper.hasForegroundLocation(appContext),
+            backgroundLocation = LocationHelper.hasBackgroundLocation(appContext),
+            microphoneGranted = micGranted,
+            postNotificationsGranted = postNotifGranted,
+            readSmsGranted = SmsScanner.hasReadSmsPermission(appContext),
+            readContactsGranted = contactsGranted
+        )
+        if (notifGranted) {
+            if (RembrandtNotificationListener.isListenerBound.value) {
+                RembrandtNotificationListener.syncActiveNotificationsNow()
+            } else {
+                RembrandtNotificationListener.requestRebindService(appContext)
+            }
+        }
+        if (contactsGranted) {
+            refreshDeviceContacts()
+        }
+    }
+
+    fun refreshDeviceContacts() {
+        viewModelScope.launch {
+            if (ContactsHelper.hasReadContactsPermission(appContext)) {
+                _deviceContacts.value = ContactsHelper.loadDeviceContacts(appContext)
+            }
+        }
+    }
+
+    fun confirmContactAsKnown(aliasUsed: String, contact: DeviceContact) {
+        viewModelScope.launch {
+            repository.confirmContactAsKnownPerson(
+                displayName = contact.displayName,
+                lookupKey = contact.lookupKey,
+                phoneOrHandle = contact.phoneOrHandle,
+                aliasUsed = aliasUsed
+            )
+            _statusBanner.value = if (aliasUsed.equals(contact.displayName, ignoreCase = true)) {
+                "Linked ${contact.displayName} from Contacts"
+            } else {
+                "Remembered '$aliasUsed' is ${contact.displayName}"
+            }
+        }
+    }
+
+    fun linkNicknameToKnown(nickname: String, target: KnownPersonEntity) {
+        viewModelScope.launch {
+            repository.linkNicknameToKnownPerson(nickname, target)
+            _statusBanner.value = "Remembered '$nickname' as nickname for ${target.displayName}"
+        }
+    }
+
+    fun saveUnknownPerson(name: String, relationshipOrNote: String, phoneOrHandle: String) {
+        if (name.isBlank()) return
+        viewModelScope.launch {
+            repository.saveUnknownPerson(name, relationshipOrNote, phoneOrHandle)
+            _statusBanner.value = "Saved ${name.trim()} to your People memory"
+        }
+    }
+
+    fun deleteKnownPerson(id: String) {
+        viewModelScope.launch {
+            repository.deleteKnownPerson(id)
+        }
+    }
+
+    fun selectDay(dayKey: String) {
+        _selectedDayKey.value = dayKey
+    }
+
+    fun updateSearchQuery(query: String) {
+        _searchQuery.value = query
+    }
+
+    fun clearStatusBanner() {
+        _statusBanner.value = null
+    }
+
+    fun refreshDigest() {
+        viewModelScope.launch {
+            repository.generateDailyDigest(_selectedDayKey.value)
+            _statusBanner.value = "Daily journal refreshed locally"
+        }
+    }
+
+    fun fetchLocationSnapshot() {
+        viewModelScope.launch {
+            _isFetchingLocation.value = true
+            _currentPlace.value = LocationHelper.fetchCurrentPlace(appContext)
+            _isFetchingLocation.value = false
+        }
+    }
+
+    suspend fun importPickedPhoto(uri: Uri): String? =
+        MediaStorageHelper.copyUriToInternalPhoto(appContext, uri)
+
+    fun saveQuickNote(
+        title: String,
+        body: String,
+        photoPath: String?,
+        attachLocation: Boolean
+    ) {
+        viewModelScope.launch {
+            val place = if (attachLocation) {
+                _currentPlace.value ?: LocationHelper.fetchCurrentPlace(appContext)
+            } else null
+
+            val type = if (!photoPath.isNullOrBlank()) MemoryType.PHOTO else MemoryType.NOTE
+            val cleanTitle = title.trim().ifBlank {
+                if (type == MemoryType.PHOTO) "Photo Memory" else "Quick Note"
+            }
+            val now = System.currentTimeMillis()
+            val day = currentDayKey(now)
+            repository.saveMemory(
+                MemoryEntryEntity(
+                    type = type.name,
+                    title = cleanTitle,
+                    body = body.trim(),
+                    photoPath = photoPath,
+                    placeName = place?.placeName,
+                    latitude = place?.latitude,
+                    longitude = place?.longitude,
+                    dayKey = day,
+                    createdAt = now
+                )
+            )
+            _selectedDayKey.value = day
+            _statusBanner.value = "Memory saved offline"
+        }
+    }
+
+    fun startVoiceRecording() {
+        if (_isRecording.value) return
+        try {
+            voiceRecorder.startRecording()
+            _isRecording.value = true
+            _recordingSeconds.value = 0
+            amplitudeJob?.cancel()
+            amplitudeJob = viewModelScope.launch {
+                var ticks = 0
+                while (_isRecording.value) {
+                    _recordingAmplitude.value = voiceRecorder.maxAmplitudeNormalized()
+                    delay(125L)
+                    ticks++
+                    if (ticks % 8 == 0) {
+                        _recordingSeconds.value += 1
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            _isRecording.value = false
+            _statusBanner.value = "Could not start microphone: ${e.localizedMessage ?: "error"}"
+        }
+    }
+
+    fun stopVoiceRecordingAndSave(title: String, noteText: String, attachLocation: Boolean) {
+        if (!_isRecording.value) return
+        _isRecording.value = false
+        amplitudeJob?.cancel()
+        val result = voiceRecorder.stopRecording() ?: run {
+            _statusBanner.value = "Voice recording was too short"
+            return
+        }
+        val (path, durationSec) = result
+        viewModelScope.launch {
+            val place = if (attachLocation) {
+                _currentPlace.value ?: LocationHelper.fetchCurrentPlace(appContext)
+            } else null
+            val now = System.currentTimeMillis()
+            val day = currentDayKey(now)
+            repository.saveMemory(
+                MemoryEntryEntity(
+                    type = MemoryType.VOICE.name,
+                    title = title.trim().ifBlank { "Voice Memo (${durationSec}s)" },
+                    body = noteText.trim().ifBlank { "Recorded audio reflection (${durationSec}s)" },
+                    audioPath = path,
+                    audioDurationSec = durationSec,
+                    placeName = place?.placeName,
+                    latitude = place?.latitude,
+                    longitude = place?.longitude,
+                    dayKey = day,
+                    createdAt = now
+                )
+            )
+            _selectedDayKey.value = day
+            _statusBanner.value = "Voice memo saved"
+        }
+    }
+
+    fun cancelVoiceRecording() {
+        _isRecording.value = false
+        amplitudeJob?.cancel()
+        voiceRecorder.cancelRecording()
+    }
+
+    fun togglePlayAudio(path: String) {
+        val started = audioPlayer.playOrPause(path) {
+            _playingAudioPath.value = null
+        }
+        _playingAudioPath.value = if (started) path else null
+    }
+
+    fun deleteMemory(id: String) {
+        viewModelScope.launch {
+            repository.deleteMemory(id)
+        }
+    }
+
+    // --- Watch Rules & Missed Replies ---
+
+    fun addWatchRule(
+        contactName: String,
+        appFilter: AppFilter,
+        delayMinutes: Int,
+        deliveryMode: DeliveryMode
+    ) {
+        if (contactName.isBlank()) return
+        viewModelScope.launch {
+            val rule = ContactWatchRuleEntity(
+                contactName = contactName.trim(),
+                appFilter = appFilter.name,
+                delayMinutes = delayMinutes.coerceIn(1, 180),
+                deliveryMode = deliveryMode.name
+            )
+            repository.saveWatchRule(rule)
+
+            val people = repository.getAllPeople()
+            val pending = repository.getAllUnrepliedMessages()
+            val now = System.currentTimeMillis()
+            pending.filter { !it.reminderTriggered }.forEach { notif ->
+                if (NotificationParsers.matchesWatchRule(
+                        rule = rule,
+                        packageName = notif.packageName,
+                        senderOrTitle = notif.senderOrTitle,
+                        contentText = notif.contentText,
+                        knownPeople = people
+                    )
+                ) {
+                    val elapsedMins = ((now - notif.timestamp) / 60_000L).toInt().coerceAtLeast(0)
+                    val remaining = (rule.delayMinutes - elapsedMins).coerceAtLeast(1)
+                    MissedReplyReceiver.schedule(
+                        context = appContext,
+                        notificationId = notif.id,
+                        delayMinutes = remaining,
+                        ruleMode = rule.deliveryMode
+                    )
+                }
+            }
+            RembrandtNotificationListener.syncActiveNotificationsNow()
+            _statusBanner.value = "Watching ${contactName.trim()} (${appFilter.label})"
+        }
+    }
+
+    fun autoHealNotificationListener() {
+        refreshPermissions()
+        viewModelScope.launch {
+            if (RembrandtNotificationListener.isAccessGranted(appContext)) {
+                val isBound = RembrandtNotificationListener.isListenerBound.value &&
+                    RembrandtNotificationListener.hasActiveInstance()
+                if (!isBound) {
+                    RembrandtNotificationListener.bounceAndRebind(appContext)
+                    kotlinx.coroutines.delay(350)
+                    RembrandtNotificationListener.syncActiveNotificationsNow(appContext)
+                }
+            }
+        }
+    }
+
+    fun rescanActiveNotifications() {
+        refreshPermissions()
+        viewModelScope.launch {
+            if (!RembrandtNotificationListener.isAccessGranted(appContext)) {
+                _statusBanner.value = "Turn on Notification Access so Rembrandt can read incoming WhatsApp & Gmail messages"
+                return@launch
+            }
+            val isBound = RembrandtNotificationListener.isListenerBound.value &&
+                RembrandtNotificationListener.hasActiveInstance()
+            if (!isBound) {
+                RembrandtNotificationListener.bounceAndRebind(appContext)
+                kotlinx.coroutines.delay(350)
+            }
+            var synced = RembrandtNotificationListener.syncActiveNotificationsNow(appContext)
+            if (!synced) {
+                RembrandtNotificationListener.bounceAndRebind(appContext)
+                kotlinx.coroutines.delay(450)
+                synced = RembrandtNotificationListener.syncActiveNotificationsNow(appContext)
+            }
+            if (synced || RembrandtNotificationListener.isListenerBound.value) {
+                val rules = repository.getEnabledWatchRules()
+                val people = repository.getAllPeople()
+                val pending = repository.getPendingReminderNotifications()
+                val now = System.currentTimeMillis()
+                pending.forEach { notif ->
+                    val matchedRule = rules.firstOrNull { rule ->
+                        NotificationParsers.matchesWatchRule(
+                            rule = rule,
+                            packageName = notif.packageName,
+                            senderOrTitle = notif.senderOrTitle,
+                            contentText = notif.contentText,
+                            knownPeople = people
+                        )
+                    } ?: return@forEach
+                    val elapsedMins = ((now - notif.timestamp) / 60_000L).toInt().coerceAtLeast(0)
+                    val remaining = (matchedRule.delayMinutes - elapsedMins).coerceAtLeast(1)
+                    MissedReplyReceiver.schedule(
+                        context = appContext,
+                        notificationId = notif.id,
+                        delayMinutes = remaining,
+                        ruleMode = matchedRule.deliveryMode
+                    )
+                }
+                _statusBanner.value = "Notification Reader active · Synced shade"
+            } else {
+                _statusBanner.value = "Reconnecting Notification Reader..."
+            }
+        }
+    }
+
+    fun toggleWatchRule(id: String, enabled: Boolean) {
+        viewModelScope.launch { repository.setWatchRuleEnabled(id, enabled) }
+    }
+
+    fun deleteWatchRule(id: String) {
+        viewModelScope.launch { repository.deleteWatchRule(id) }
+    }
+
+    fun markMessageReplied(id: String) {
+        viewModelScope.launch { repository.markNotificationReplied(id) }
+    }
+
+    fun nudgeMessageNow(notif: CapturedNotificationEntity) {
+        val mode = settings.value.defaultReplyMode
+        val elapsedMins = ((System.currentTimeMillis() - notif.timestamp) / 60_000L)
+            .toInt()
+            .coerceAtLeast(1)
+        AlertDispatcher.triggerMissedReplyAlert(
+            context = appContext,
+            notificationId = notif.id,
+            sender = notif.senderOrTitle,
+            appLabel = notif.appLabel,
+            packageName = notif.packageName,
+            preview = notif.contentText,
+            delayMinutes = elapsedMins,
+            mode = mode
+        )
+    }
+
+    // --- UPI & Expense Splits ---
+
+    fun openUpiDraft(draft: PendingUpiDraft) {
+        _pendingUpiDraft.value = draft
+    }
+
+    fun clearUpiDraft() {
+        _pendingUpiDraft.value = null
+    }
+
+    fun openSharedTextDraft(text: String) {
+        _sharedNoteDraft.value = text
+    }
+
+    fun clearSharedNoteDraft() {
+        _sharedNoteDraft.value = null
+    }
+
+    fun saveExpenseSplit(
+        merchant: String,
+        upiApp: String,
+        amount: Double,
+        splitMode: SplitMode,
+        peopleCount: Int,
+        participants: String,
+        billPhotoPath: String?,
+        attachLocation: Boolean
+    ) {
+        if (amount <= 0.0) return
+        viewModelScope.launch {
+            val place = if (attachLocation) {
+                _currentPlace.value ?: LocationHelper.fetchCurrentPlace(appContext)
+            } else null
+            repository.saveExpenseWithMemory(
+                merchant = merchant.trim().ifBlank { "UPI Payment" },
+                upiApp = upiApp.trim().ifBlank { "UPI" },
+                totalAmount = amount,
+                splitMode = splitMode,
+                peopleCount = peopleCount,
+                participants = participants.trim(),
+                billPhotoPath = billPhotoPath,
+                placeName = place?.placeName,
+                latitude = place?.latitude,
+                longitude = place?.longitude
+            )
+            _pendingUpiDraft.value = null
+            _statusBanner.value = "Expense saved to timeline"
+        }
+    }
+
+    fun toggleExpenseSettled(id: String, settled: Boolean) {
+        viewModelScope.launch { repository.setExpenseSettled(id, settled) }
+    }
+
+    fun deleteExpense(id: String) {
+        viewModelScope.launch { repository.deleteExpense(id) }
+    }
+
+    fun attachBillToExpense(expenseId: String, uri: Uri) {
+        viewModelScope.launch {
+            val path = MediaStorageHelper.copyUriToInternalPhoto(appContext, uri) ?: return@launch
+            repository.attachBillPhotoToExpense(expenseId, path)
+            _statusBanner.value = "Bill photo attached"
+        }
+    }
+
+    // --- Place Tasks & Geofences ---
+
+    fun addPlaceTask(
+        placeName: String,
+        title: String,
+        checklistTexts: List<String>,
+        latitude: Double,
+        longitude: Double,
+        radiusMeters: Float,
+        deliveryMode: DeliveryMode
+    ) {
+        if (placeName.isBlank() || title.isBlank()) return
+        viewModelScope.launch {
+            val items = checklistTexts
+                .map { it.trim() }
+                .filter { it.isNotBlank() }
+                .map { ChecklistItem(text = it) }
+            repository.savePlaceTask(
+                PlaceTaskEntity(
+                    placeName = placeName.trim(),
+                    latitude = latitude,
+                    longitude = longitude,
+                    radiusMeters = radiusMeters.coerceIn(100f, 1000f),
+                    title = title.trim(),
+                    checklistJson = ChecklistItem.listToJson(items),
+                    deliveryMode = deliveryMode.name
+                )
+            )
+            GeofenceManager.syncGeofences(appContext)
+            _statusBanner.value = "Place alert saved for ${placeName.trim()}"
+        }
+    }
+
+    fun togglePlaceChecklistItem(taskId: String, itemId: String) {
+        viewModelScope.launch { repository.togglePlaceChecklistItem(taskId, itemId) }
+    }
+
+    fun togglePlaceTaskActive(id: String, active: Boolean) {
+        viewModelScope.launch {
+            repository.setPlaceTaskActive(id, active)
+            GeofenceManager.syncGeofences(appContext)
+        }
+    }
+
+    fun deletePlaceTask(id: String) {
+        viewModelScope.launch {
+            repository.deletePlaceTask(id)
+            GeofenceManager.syncGeofences(appContext)
+        }
+    }
+
+    fun triggerPlaceArrivalNow(task: PlaceTaskEntity) {
+        viewModelScope.launch {
+            val now = System.currentTimeMillis()
+            repository.markPlaceTaskTriggered(task.id, now)
+            repository.saveMemory(
+                MemoryEntryEntity(
+                    type = MemoryType.PLACE_EVENT.name,
+                    title = "Arrived at ${task.placeName}",
+                    body = task.title,
+                    placeName = task.placeName,
+                    latitude = task.latitude,
+                    longitude = task.longitude,
+                    dayKey = currentDayKey(now),
+                    createdAt = now
+                )
+            )
+            val mode = DeliveryMode.entries.firstOrNull { it.name == task.deliveryMode }
+                ?: DeliveryMode.OVERLAY
+            AlertDispatcher.triggerPlaceAlert(
+                context = appContext,
+                taskId = task.id,
+                placeName = task.placeName,
+                title = task.title,
+                checklistJson = task.checklistJson,
+                mode = mode
+            )
+        }
+    }
+
+    // --- Past SMS & Gmail Inbox Categorization ---
+
+    fun scanPastSms() {
+        if (_isScanningSms.value) return
+        viewModelScope.launch {
+            if (!SmsScanner.hasReadSmsPermission(appContext)) {
+                _statusBanner.value = "Grant SMS permission to scan past messages"
+                return@launch
+            }
+            _isScanningSms.value = true
+            try {
+                val scanned = SmsScanner.scanInbox(appContext)
+                repository.saveScannedSms(scanned)
+                val txnCount = scanned.count { it.category == SmsCategory.TRANSACTION.name }
+                val promoCount = scanned.count { it.category == SmsCategory.PROMOTION.name }
+                _statusBanner.value = if (scanned.isEmpty()) {
+                    "No SMS messages found in inbox"
+                } else {
+                    "Scanned ${scanned.size} SMS: $txnCount transactions, $promoCount promotions"
+                }
+            } catch (e: Exception) {
+                _statusBanner.value = "SMS scan failed: ${e.localizedMessage ?: "error"}"
+            } finally {
+                _isScanningSms.value = false
+            }
+        }
+    }
+
+    fun importSmsAsExpense(sms: SmsRecordEntity) {
+        viewModelScope.launch {
+            repository.markSmsImported(sms.id)
+            _pendingUpiDraft.value = PendingUpiDraft(
+                merchant = sms.merchant?.takeIf { it.isNotBlank() } ?: sms.address,
+                upiApp = sms.paymentMode ?: "SMS Bank",
+                amount = sms.amount ?: 0.0,
+                peopleCount = 2
+            )
+        }
+    }
+
+    fun markSmsCategory(sms: SmsRecordEntity, category: SmsCategory) {
+        viewModelScope.launch {
+            repository.updateSmsCategory(sms.id, category, userMarked = true)
+            _statusBanner.value = when (category) {
+                SmsCategory.PROMOTION -> "Marked SMS as Promotion — removed from expenses"
+                SmsCategory.SPAM -> "Marked SMS as Spam — removed from expenses"
+                else -> "Updated SMS category to ${category.label}"
+            }
+        }
+    }
+
+    fun restoreSmsClassification(sms: SmsRecordEntity) {
+        viewModelScope.launch {
+            val reclassified = com.example.domain.SmsCategorizer.classify(
+                address = sms.address,
+                body = sms.body,
+                timestamp = sms.timestamp
+            )
+            val restored = SmsCategory.entries.firstOrNull { it.name == reclassified.category }
+                ?: SmsCategory.OTHER
+            repository.updateSmsCategory(sms.id, restored, userMarked = false)
+            _statusBanner.value = "Restored SMS as ${restored.label}"
+        }
+    }
+
+    fun markGmailGenre(email: GmailMessageEntity, genre: EmailGenre) {
+        viewModelScope.launch {
+            repository.updateGmailGenre(email.id, genre, userMarked = true)
+            _statusBanner.value = "Marked email as ${genre.label}"
+        }
+    }
+
+    fun markNotificationSpamOrPromo(notif: CapturedNotificationEntity) {
+        viewModelScope.launch {
+            repository.markNotificationSpamOrPromo(notif.id, true)
+            _statusBanner.value = "Marked notification from ${notif.senderOrTitle} as Promo/Spam"
+        }
+    }
+
+    fun setGmailSyncRange(range: GmailSyncClient.GmailSyncRange) {
+        _gmailSyncRange.value = range
+    }
+
+    fun startGmailSync() {
+        _isSyncingGmail.value = true
+        _gmailSyncStatus.value = "Authorizing Gmail read-only access…"
+    }
+
+    fun syncGmailWithToken(accessToken: String) {
+        viewModelScope.launch {
+            val range = _gmailSyncRange.value
+            _isSyncingGmail.value = true
+            _gmailSyncStatus.value = "Syncing Gmail (${range.label})…"
+            val existingIds = repository.getExistingApiGmailIds()
+            val result = GmailSyncClient.fetchRecentMessages(
+                accessToken = accessToken,
+                range = range,
+                alreadySyncedIds = existingIds
+            )
+            result.onSuccess { newMessages ->
+                repository.saveGmailMessages(newMessages)
+                val totalNow = gmailMessages.value.size.coerceAtLeast(existingIds.size + newMessages.size)
+                val genres = newMessages.map { it.genre }.distinct().size
+                _gmailSyncStatus.value = when {
+                    newMessages.isEmpty() && existingIds.isEmpty() ->
+                        "No Gmail messages found in ${range.label}"
+                    newMessages.isEmpty() ->
+                        "${range.label} is already up to date ($totalNow synced locally)"
+                    else ->
+                        "Synced ${newMessages.size} new emails across $genres genres (${range.label})"
+                }
+                _statusBanner.value = _gmailSyncStatus.value
+            }.onFailure { err ->
+                val msg = err.localizedMessage ?: "Unable to sync Gmail"
+                if (msg.contains("401")) {
+                    GmailSyncClient.clearCachedToken(appContext, accessToken)
+                }
+                _gmailSyncStatus.value = msg
+                _statusBanner.value = msg
+            }
+            _isSyncingGmail.value = false
+        }
+    }
+
+    fun setGmailSyncError(message: String) {
+        _isSyncingGmail.value = false
+        _gmailSyncStatus.value = message
+        _statusBanner.value = message
+    }
+
+    fun watchGmailSender(email: GmailMessageEntity) {
+        viewModelScope.launch {
+            repository.saveWatchRule(
+                ContactWatchRuleEntity(
+                    contactName = email.senderName,
+                    appFilter = AppFilter.GMAIL.name,
+                    delayMinutes = 10,
+                    deliveryMode = settings.value.defaultReplyMode.name
+                )
+            )
+            _statusBanner.value = "Watching Gmail replies from ${email.senderName}"
+        }
+    }
+
+    fun saveGmailToTimeline(email: GmailMessageEntity) {
+        viewModelScope.launch {
+            val genreLabel = EmailGenre.entries.firstOrNull { it.name == email.genre }?.label ?: email.genre
+            val now = System.currentTimeMillis()
+            val day = currentDayKey(now)
+            repository.saveMemory(
+                MemoryEntryEntity(
+                    type = MemoryType.EMAIL_LOG.name,
+                    title = "${email.senderName}: ${email.subject}",
+                    body = email.snippet.ifBlank { email.senderEmail },
+                    sourceApp = "Gmail • $genreLabel",
+                    dayKey = day,
+                    createdAt = now
+                )
+            )
+            _selectedDayKey.value = day
+            _statusBanner.value = "Saved Gmail thread to timeline"
+        }
+    }
+
+    // --- Settings & Diagnostics Sandbox ---
+
+    fun updateDigestTime(hour: Int, minute: Int) {
+        viewModelScope.launch {
+            repository.updateDigestTime(hour, minute)
+            EveningDigestReceiver.scheduleDaily(appContext, hour, minute)
+            _statusBanner.value = "Evening digest scheduled for %02d:%02d".format(hour, minute)
+        }
+    }
+
+    fun updateUpiMode(mode: DeliveryMode) {
+        viewModelScope.launch { repository.updateUpiPromptMode(mode) }
+    }
+
+    fun updateReplyMode(mode: DeliveryMode) {
+        viewModelScope.launch { repository.updateDefaultReplyMode(mode) }
+    }
+
+    fun setMonitorWhatsApp(enabled: Boolean) {
+        viewModelScope.launch { repository.setMonitorWhatsApp(enabled) }
+    }
+
+    fun setMonitorGmail(enabled: Boolean) {
+        viewModelScope.launch { repository.setMonitorGmail(enabled) }
+    }
+
+    fun setMonitorMessages(enabled: Boolean) {
+        viewModelScope.launch { repository.setMonitorMessages(enabled) }
+    }
+
+    fun setMonitorUpi(enabled: Boolean) {
+        viewModelScope.launch { repository.setMonitorUpi(enabled) }
+    }
+
+    fun setFilterOtps(enabled: Boolean) {
+        viewModelScope.launch { repository.setFilterOtps(enabled) }
+    }
+
+    fun simulateMissedWhatsApp() {
+        viewModelScope.launch {
+            val now = System.currentTimeMillis()
+            val notif = CapturedNotificationEntity(
+                packageName = "com.whatsapp",
+                appLabel = "WhatsApp",
+                category = NotificationCategory.MESSAGE.name,
+                senderOrTitle = "Rohan Sharma",
+                contentText = "Hey, are we still meeting near Indiranagar at 6 PM?",
+                dayKey = currentDayKey(now),
+                timestamp = now - 10 * 60_000L
+            )
+            repository.insertCapturedNotification(notif)
+            AlertDispatcher.triggerMissedReplyAlert(
+                context = appContext,
+                notificationId = notif.id,
+                sender = notif.senderOrTitle,
+                appLabel = "WhatsApp",
+                packageName = notif.packageName,
+                preview = notif.contentText,
+                delayMinutes = 10,
+                mode = settings.value.defaultReplyMode
+            )
+            _statusBanner.value = "Triggered sample WhatsApp missed-reply alert"
+        }
+    }
+
+    fun simulateGmailPriority() {
+        viewModelScope.launch {
+            val now = System.currentTimeMillis()
+            val notif = CapturedNotificationEntity(
+                packageName = "com.google.android.gm",
+                appLabel = "Gmail",
+                category = NotificationCategory.EMAIL.name,
+                senderOrTitle = "Dr. Meera Nair (Clinic)",
+                contentText = "Appointment confirmation & lab invoice attached for tomorrow 10:30 AM",
+                dayKey = currentDayKey(now),
+                timestamp = now - 15 * 60_000L
+            )
+            repository.insertCapturedNotification(notif)
+            repository.saveGmailMessage(
+                EmailCategorizer.classify(
+                    id = "sample_gmail_${now}",
+                    rawFrom = "Dr. Meera Nair <appointments@sunriseclinic.in>",
+                    subject = "Appointment confirmation & lab invoice",
+                    snippet = notif.contentText,
+                    timestamp = notif.timestamp,
+                    sourceType = "SAMPLE"
+                )
+            )
+            AlertDispatcher.triggerMissedReplyAlert(
+                context = appContext,
+                notificationId = notif.id,
+                sender = notif.senderOrTitle,
+                appLabel = "Gmail",
+                packageName = notif.packageName,
+                preview = notif.contentText,
+                delayMinutes = 15,
+                mode = settings.value.defaultReplyMode
+            )
+            _statusBanner.value = "Captured sample Gmail thread & triggered alert"
+        }
+    }
+
+    fun simulateUpiPayment() {
+        viewModelScope.launch {
+            val now = System.currentTimeMillis()
+            val notif = CapturedNotificationEntity(
+                packageName = "com.google.android.apps.nbu.paisa.user",
+                appLabel = "Google Pay",
+                category = NotificationCategory.UPI.name,
+                senderOrTitle = "Third Wave Coffee",
+                contentText = "Paid ₹480.00 to Third Wave Coffee via UPI",
+                amount = 480.0,
+                merchantOrPayee = "Third Wave Coffee",
+                dayKey = currentDayKey(now),
+                timestamp = now
+            )
+            repository.insertCapturedNotification(notif)
+            AlertDispatcher.triggerUpiAlert(
+                context = appContext,
+                notifId = notif.id,
+                amount = 480.0,
+                merchant = "Third Wave Coffee",
+                upiApp = "Google Pay",
+                mode = settings.value.upiPromptMode
+            )
+            _statusBanner.value = "Triggered sample UPI split & bill prompt"
+        }
+    }
+
+    suspend fun exportArchiveJson(): String = repository.exportArchiveJson()
+
+    suspend fun exportTodayMarkdown(): String = repository.exportJournalMarkdown(_selectedDayKey.value)
+
+    fun importArchiveJson(jsonText: String) {
+        viewModelScope.launch {
+            try {
+                val count = repository.importArchiveJson(jsonText)
+                GeofenceManager.syncGeofences(appContext)
+                _statusBanner.value = "Imported $count records into local journal"
+            } catch (e: Exception) {
+                _statusBanner.value = "Import failed: ${e.localizedMessage ?: "Invalid archive"}"
+            }
+        }
+    }
+
+    // --- Petrichor Purely On-Phone Local LLM & Memory Assistant ---
+
+    fun ensureSavedLocalModelLoaded() {
+        viewModelScope.launch {
+            val saved = repository.settingsFlow
+            val currentSettings = settings.value
+            localLlm.setPreferGpu(currentSettings.preferGpuLlm)
+            localLlm.refreshInstalledModels()
+            val savedPath = currentSettings.selectedLocalModelPath
+            val st = localLlm.status.value
+            if (savedPath.isNotBlank() && File(savedPath).exists() && !st.isLoaded && !st.isLoading) {
+                localLlm.loadModel(savedPath, currentSettings.preferGpuLlm)
+            }
+        }
+    }
+
+    fun sendPetrichorMessage(rawQuery: String) {
+        val query = rawQuery.trim()
+        if (query.isBlank() || localLlm.status.value.isGenerating) return
+
+        val userBubble = PetrichorChatMessage(isUser = true, text = query)
+        _petrichorMessages.update { it + userBubble }
+
+        viewModelScope.launch {
+            val allMemories = repository.getAllMemories()
+            val todayKey = currentDayKey()
+            val brief = PetrichorMemoryContext.buildContextBrief(
+                query = query,
+                memories = allMemories,
+                expenses = expenses.value,
+                unreplied = unrepliedMessages.value,
+                smsRecords = smsRecords.value,
+                gmailMessages = gmailMessages.value,
+                placeTasks = placeTasks.value,
+                knownPeople = knownPeople.value,
+                dayKey = todayKey
+            )
+
+            val llmState = localLlm.status.value
+            if (llmState.isLoaded) {
+                val assistantId = UUID.randomUUID().toString()
+                val sourceTag = "${llmState.activeModelName ?: "Local LLM"} · ${llmState.activeBackendLabel} (On-Device)"
+                _petrichorMessages.update {
+                    it + PetrichorChatMessage(
+                        id = assistantId,
+                        isUser = false,
+                        text = "",
+                        sourceTag = sourceTag,
+                        isStreaming = true
+                    )
+                }
+                val prompt = PetrichorMemoryContext.buildPrompt(query, brief)
+                localLlm.generateReply(
+                    prompt = prompt,
+                    onTokenChunk = { partialText ->
+                        _petrichorMessages.update { msgs ->
+                            msgs.map { m ->
+                                if (m.id == assistantId) m.copy(text = partialText, isStreaming = true) else m
+                            }
+                        }
+                    },
+                    onCompleted = { result ->
+                        result.onSuccess { finalText ->
+                            val clean = finalText.ifBlank {
+                                PetrichorMemoryContext.answerLocallyWithoutLlm(
+                                    query = query,
+                                    memories = allMemories,
+                                    expenses = expenses.value,
+                                    unreplied = unrepliedMessages.value,
+                                    smsRecords = smsRecords.value,
+                                    gmailMessages = gmailMessages.value,
+                                    placeTasks = placeTasks.value,
+                                    knownPeople = knownPeople.value,
+                                    dayKey = todayKey
+                                )
+                            }
+                            _petrichorMessages.update { msgs ->
+                                msgs.map { m ->
+                                    if (m.id == assistantId) m.copy(text = clean, isStreaming = false) else m
+                                }
+                            }
+                        }.onFailure {
+                            val fallback = PetrichorMemoryContext.answerLocallyWithoutLlm(
+                                query = query,
+                                memories = allMemories,
+                                expenses = expenses.value,
+                                unreplied = unrepliedMessages.value,
+                                smsRecords = smsRecords.value,
+                                gmailMessages = gmailMessages.value,
+                                placeTasks = placeTasks.value,
+                                knownPeople = knownPeople.value,
+                                dayKey = todayKey
+                            )
+                            _petrichorMessages.update { msgs ->
+                                msgs.map { m ->
+                                    if (m.id == assistantId) {
+                                        m.copy(
+                                            text = fallback,
+                                            sourceTag = "Instant Local Memory (Fallback)",
+                                            isStreaming = false
+                                        )
+                                    } else m
+                                }
+                            }
+                        }
+                    }
+                )
+            } else {
+                val reply = PetrichorMemoryContext.answerLocallyWithoutLlm(
+                    query = query,
+                    memories = allMemories,
+                    expenses = expenses.value,
+                    unreplied = unrepliedMessages.value,
+                    smsRecords = smsRecords.value,
+                    gmailMessages = gmailMessages.value,
+                    placeTasks = placeTasks.value,
+                    knownPeople = knownPeople.value,
+                    dayKey = todayKey
+                )
+                _petrichorMessages.update {
+                    it + PetrichorChatMessage(
+                        isUser = false,
+                        text = reply,
+                        sourceTag = "Instant Local Memory"
+                    )
+                }
+            }
+        }
+    }
+
+    fun sendJarvisMessage(rawQuery: String) = sendPetrichorMessage(rawQuery)
+
+    fun stopPetrichorGeneration() {
+        localLlm.stopGeneration()
+    }
+
+    fun stopJarvisGeneration() = stopPetrichorGeneration()
+
+    fun resetPetrichorChat() {
+        localLlm.resetConversation()
+        _petrichorMessages.value = listOf(
+            PetrichorChatMessage(
+                isUser = false,
+                text = "Started a fresh local session. Your data stays 100% on this phone — what would you like to check?",
+                sourceTag = if (localLlm.status.value.isLoaded) {
+                    "${localLlm.status.value.activeModelName} · ${localLlm.status.value.activeBackendLabel}"
+                } else {
+                    "Instant Local Memory"
+                }
+            )
+        )
+    }
+
+    fun resetJarvisChat() = resetPetrichorChat()
+
+    fun downloadLocalModelPreset(preset: LocalModelPreset) {
+        localLlm.downloadPreset(preset) { downloadedPath ->
+            viewModelScope.launch {
+                val gpu = localLlm.status.value.preferGpu
+                repository.saveLocalModelConfig(downloadedPath, gpu)
+                localLlm.loadModel(downloadedPath, gpu)
+                _statusBanner.value = "Downloaded ${preset.name} — loading on device"
+            }
+        }
+    }
+
+    fun cancelLocalModelDownload() {
+        localLlm.cancelDownload()
+    }
+
+    fun importLocalModelUri(uri: Uri) {
+        localLlm.importLocalModelUri(uri) { res ->
+            res.onSuccess { path ->
+                viewModelScope.launch {
+                    val gpu = localLlm.status.value.preferGpu
+                    repository.saveLocalModelConfig(path, gpu)
+                    localLlm.loadModel(path, gpu)
+                    _statusBanner.value = "Imported local model — loading on device"
+                }
+            }.onFailure { err ->
+                _statusBanner.value = err.localizedMessage ?: "Unable to import .litertlm model"
+            }
+        }
+    }
+
+    fun loadLocalModel(modelPath: String) {
+        viewModelScope.launch {
+            val gpu = localLlm.status.value.preferGpu
+            repository.saveLocalModelConfig(modelPath, gpu)
+            localLlm.loadModel(modelPath, gpu)
+        }
+    }
+
+    fun unloadLocalModel() {
+        localLlm.unloadModel()
+    }
+
+    fun setLocalLlmPreferGpu(preferGpu: Boolean) {
+        viewModelScope.launch {
+            localLlm.setPreferGpu(preferGpu)
+            val activePath = localLlm.status.value.activeModelPath ?: settings.value.selectedLocalModelPath
+            repository.saveLocalModelConfig(activePath, preferGpu)
+            if (activePath.isNotBlank() && File(activePath).exists() && localLlm.status.value.isLoaded) {
+                localLlm.unloadModel()
+                delay(150)
+                localLlm.loadModel(activePath, preferGpu)
+            }
+        }
+    }
+
+    fun deleteLocalModel(modelPath: String) {
+        viewModelScope.launch {
+            localLlm.deleteModel(modelPath)
+            if (settings.value.selectedLocalModelPath == modelPath) {
+                repository.saveLocalModelConfig("", localLlm.status.value.preferGpu)
+            }
+            _statusBanner.value = "Removed model file from phone storage"
+        }
+    }
+
+    override fun onCleared() {
+        audioPlayer.stop()
+        voiceRecorder.cancelRecording()
+        localLlm.shutdown()
+        super.onCleared()
+    }
+}

@@ -1,0 +1,517 @@
+package com.example
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoStories
+import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.NotificationsActive
+import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.Tune
+import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.AutoStories
+import androidx.compose.material.icons.rounded.Inbox
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SmallFloatingActionButton
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.example.system.AlertDispatcher
+import com.example.ui.InboxScreen
+import com.example.ui.PetrichorScreen
+import com.example.ui.PendingUpiDraft
+import com.example.ui.PlacesScreen
+import com.example.ui.QuickCaptureSheet
+import com.example.ui.RembrandtViewModel
+import com.example.ui.SettingsScreen
+import com.example.ui.TimelineScreen
+import com.example.ui.UpiSplitSheet
+import com.example.ui.WatchersScreen
+import com.example.ui.theme.RembrandtTheme
+
+private const val ROUTE_PETRICHOR = "petrichor"
+
+private enum class RembrandtRoute(
+    val route: String,
+    val labelRes: Int,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector
+) {
+    TIMELINE("timeline", R.string.tab_timeline, Icons.Rounded.AutoStories, Icons.Outlined.AutoStories),
+    INBOX("inbox", R.string.tab_inbox, Icons.Rounded.Inbox, Icons.Outlined.Inbox),
+    WATCHERS("watchers", R.string.tab_watchers, Icons.Rounded.NotificationsActive, Icons.Outlined.NotificationsActive),
+    PLACES("places", R.string.tab_places, Icons.Rounded.Place, Icons.Outlined.Place),
+    SETTINGS("settings", R.string.tab_settings, Icons.Rounded.Tune, Icons.Outlined.Tune)
+}
+
+class MainActivity : ComponentActivity() {
+
+    private val viewModel: RembrandtViewModel by viewModels()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        AlertDispatcher.ensureChannels(this)
+        handleIncomingIntent(intent)
+
+        setContent {
+            RembrandtTheme {
+                RembrandtApp(viewModel = viewModel)
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        handleIncomingIntent(intent)
+    }
+
+    private fun handleIncomingIntent(intent: Intent?) {
+        val safeIntent = intent ?: return
+        if (safeIntent.action == Intent.ACTION_SEND && safeIntent.type == "text/plain") {
+            val shared = safeIntent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
+            if (shared.isNotBlank()) {
+                viewModel.openSharedTextDraft(shared)
+            }
+            return
+        }
+        val alertKind = safeIntent.getStringExtra(AlertDispatcher.EXTRA_ALERT_KIND)
+        if (alertKind == AlertDispatcher.KIND_UPI_PAYMENT) {
+            val amount = safeIntent.getDoubleExtra(AlertDispatcher.EXTRA_AMOUNT, 0.0)
+            val merchant = safeIntent.getStringExtra(AlertDispatcher.EXTRA_MERCHANT).orEmpty()
+            val upiApp = safeIntent.getStringExtra(AlertDispatcher.EXTRA_UPI_APP).orEmpty()
+            val people = safeIntent.getIntExtra("extra_people_count", 2)
+            val participants = safeIntent.getStringExtra("extra_participants").orEmpty()
+            viewModel.openUpiDraft(
+                PendingUpiDraft(
+                    merchant = merchant,
+                    upiApp = upiApp.ifBlank { "UPI" },
+                    amount = amount,
+                    peopleCount = people,
+                    participants = participants
+                )
+            )
+        }
+    }
+}
+
+@Composable
+fun RembrandtApp(viewModel: RembrandtViewModel) {
+    val navController = rememberNavController()
+    val backStackEntry by navController.currentBackStackEntryAsState()
+    val currentRoute = backStackEntry?.destination?.route ?: RembrandtRoute.TIMELINE.route
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.refreshPermissions()
+                viewModel.autoHealNotificationListener()
+                viewModel.rescanActiveNotifications()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
+    val selectedDayKey by viewModel.selectedDayKey.collectAsStateWithLifecycle()
+    val activeDays by viewModel.activeDays.collectAsStateWithLifecycle()
+    val searchQuery by viewModel.searchQuery.collectAsStateWithLifecycle()
+    val digest by viewModel.digest.collectAsStateWithLifecycle()
+    val memories by viewModel.memories.collectAsStateWithLifecycle()
+    val dayNotifications by viewModel.dayNotifications.collectAsStateWithLifecycle()
+    val unrepliedMessages by viewModel.unrepliedMessages.collectAsStateWithLifecycle()
+    val watchRules by viewModel.watchRules.collectAsStateWithLifecycle()
+    val expenses by viewModel.expenses.collectAsStateWithLifecycle()
+    val placeTasks by viewModel.placeTasks.collectAsStateWithLifecycle()
+    val settings by viewModel.settings.collectAsStateWithLifecycle()
+    val permissionHealth by viewModel.permissionHealth.collectAsStateWithLifecycle()
+    val isRecording by viewModel.isRecording.collectAsStateWithLifecycle()
+    val recordingAmplitude by viewModel.recordingAmplitude.collectAsStateWithLifecycle()
+    val recordingSeconds by viewModel.recordingSeconds.collectAsStateWithLifecycle()
+    val playingAudioPath by viewModel.playingAudioPath.collectAsStateWithLifecycle()
+    val currentPlace by viewModel.currentPlace.collectAsStateWithLifecycle()
+    val isFetchingLocation by viewModel.isFetchingLocation.collectAsStateWithLifecycle()
+    val pendingUpiDraft by viewModel.pendingUpiDraft.collectAsStateWithLifecycle()
+    val sharedNoteDraft by viewModel.sharedNoteDraft.collectAsStateWithLifecycle()
+    val statusBanner by viewModel.statusBanner.collectAsStateWithLifecycle()
+    val smsRecords by viewModel.smsRecords.collectAsStateWithLifecycle()
+    val gmailMessages by viewModel.gmailMessages.collectAsStateWithLifecycle()
+    val isScanningSms by viewModel.isScanningSms.collectAsStateWithLifecycle()
+    val isSyncingGmail by viewModel.isSyncingGmail.collectAsStateWithLifecycle()
+    val gmailSyncStatus by viewModel.gmailSyncStatus.collectAsStateWithLifecycle()
+    val gmailSyncRange by viewModel.gmailSyncRange.collectAsStateWithLifecycle()
+    val deviceContacts by viewModel.deviceContacts.collectAsStateWithLifecycle()
+    val knownPeople by viewModel.knownPeople.collectAsStateWithLifecycle()
+    val listenerConnected by viewModel.listenerConnected.collectAsStateWithLifecycle()
+    val localLlmStatus by viewModel.localLlmStatus.collectAsStateWithLifecycle()
+    val petrichorMessages by viewModel.petrichorMessages.collectAsStateWithLifecycle()
+
+    var showCaptureSheet by remember { mutableStateOf(false) }
+    var showUpiSheet by remember { mutableStateOf(false) }
+
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(statusBanner) {
+        val msg = statusBanner
+        if (msg != null) {
+            snackbarHostState.showSnackbar(msg)
+            viewModel.clearStatusBanner()
+        }
+    }
+
+    LaunchedEffect(pendingUpiDraft) {
+        if (pendingUpiDraft != null) {
+            showUpiSheet = true
+        }
+    }
+
+    LaunchedEffect(sharedNoteDraft) {
+        if (sharedNoteDraft != null) {
+            showCaptureSheet = true
+        }
+    }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val useRail = maxWidth >= 600.dp
+
+        Scaffold(
+            snackbarHost = { SnackbarHost(snackbarHostState) },
+            floatingActionButton = {
+                if (currentRoute == RembrandtRoute.TIMELINE.route) {
+                    Column(
+                        horizontalAlignment = androidx.compose.ui.Alignment.End,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
+                    ) {
+                        SmallFloatingActionButton(
+                            onClick = { navController.navigate(ROUTE_PETRICHOR) },
+                            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                            modifier = Modifier.testTag("open_petrichor_fab")
+                        ) {
+                            Icon(
+                                Icons.Rounded.AutoAwesome,
+                                contentDescription = "Ask Petrichor offline AI"
+                            )
+                        }
+                        FloatingActionButton(
+                            onClick = { showCaptureSheet = true },
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                            modifier = Modifier.testTag("quick_capture_fab")
+                        ) {
+                            Icon(
+                                Icons.Rounded.Add,
+                                contentDescription = stringResource(R.string.cd_quick_capture)
+                            )
+                        }
+                    }
+                }
+            },
+            bottomBar = {
+                if (!useRail && currentRoute != ROUTE_PETRICHOR) {
+                    NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
+                        RembrandtRoute.entries.forEach { dest ->
+                            val selected = currentRoute == dest.route
+                            NavigationBarItem(
+                                selected = selected,
+                                onClick = {
+                                    navController.navigate(dest.route) {
+                                        popUpTo(RembrandtRoute.TIMELINE.route) { saveState = true }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                        contentDescription = stringResource(dest.labelRes)
+                                    )
+                                },
+                                label = { Text(stringResource(dest.labelRes)) },
+                                modifier = Modifier.testTag("nav_${dest.route}")
+                            )
+                        }
+                    }
+                }
+            }
+        ) { innerPadding ->
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(innerPadding)
+            ) {
+                if (useRail && currentRoute != ROUTE_PETRICHOR) {
+                    NavigationRail(containerColor = MaterialTheme.colorScheme.surface) {
+                        RembrandtRoute.entries.forEach { dest ->
+                            val selected = currentRoute == dest.route
+                            NavigationRailItem(
+                                selected = selected,
+                                onClick = {
+                                    navController.navigate(dest.route) {
+                                        popUpTo(RembrandtRoute.TIMELINE.route) { saveState = true }
+                                        launchSingleTop = true
+                                        restoreState = true
+                                    }
+                                },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                        contentDescription = stringResource(dest.labelRes)
+                                    )
+                                },
+                                label = { Text(stringResource(dest.labelRes)) }
+                            )
+                        }
+                    }
+                }
+
+                NavHost(
+                    navController = navController,
+                    startDestination = RembrandtRoute.TIMELINE.route,
+                    modifier = Modifier.weight(1f)
+                ) {
+                    composable(RembrandtRoute.TIMELINE.route) {
+                        TimelineScreen(
+                            selectedDayKey = selectedDayKey,
+                            activeDays = activeDays,
+                            searchQuery = searchQuery,
+                            digest = digest,
+                            memories = memories,
+                            dayNotifications = dayNotifications,
+                            playingAudioPath = playingAudioPath,
+                            permissionHealth = permissionHealth,
+                            onSelectDay = viewModel::selectDay,
+                            onSearchChange = viewModel::updateSearchQuery,
+                            onRefreshDigest = viewModel::refreshDigest,
+                            onTogglePlayAudio = viewModel::togglePlayAudio,
+                            onDeleteMemory = viewModel::deleteMemory,
+                            onOpenCapture = { showCaptureSheet = true },
+                            onOpenPetrichor = { navController.navigate(ROUTE_PETRICHOR) }
+                        )
+                    }
+                    composable(RembrandtRoute.INBOX.route) {
+                        InboxScreen(
+                            smsRecords = smsRecords,
+                            gmailMessages = gmailMessages,
+                            expenses = expenses,
+                            hasReadSmsPermission = permissionHealth.readSmsGranted,
+                            isScanningSms = isScanningSms,
+                            isSyncingGmail = isSyncingGmail,
+                            gmailSyncStatus = gmailSyncStatus,
+                            gmailSyncRange = gmailSyncRange,
+                            onSelectGmailSyncRange = viewModel::setGmailSyncRange,
+                            onRefreshPermissions = viewModel::refreshPermissions,
+                            onScanPastSms = viewModel::scanPastSms,
+                            onImportSmsAsExpense = viewModel::importSmsAsExpense,
+                            onMarkSmsCategory = viewModel::markSmsCategory,
+                            onRestoreSms = viewModel::restoreSmsClassification,
+                            onStartGmailSync = viewModel::startGmailSync,
+                            onSyncGmailWithToken = viewModel::syncGmailWithToken,
+                            onGmailSyncError = viewModel::setGmailSyncError,
+                            onMarkEmailGenre = viewModel::markGmailGenre,
+                            onWatchGmailSender = viewModel::watchGmailSender,
+                            onSaveGmailToTimeline = viewModel::saveGmailToTimeline
+                        )
+                    }
+                    composable(RembrandtRoute.WATCHERS.route) {
+                        WatchersScreen(
+                            settings = settings,
+                            unrepliedMessages = unrepliedMessages,
+                            watchRules = watchRules,
+                            expenses = expenses,
+                            smsRecords = smsRecords,
+                            deviceContacts = deviceContacts,
+                            knownPeople = knownPeople,
+                            hasContactsPermission = permissionHealth.readContactsGranted,
+                            notificationAccessGranted = permissionHealth.notificationAccess,
+                            listenerConnected = listenerConnected,
+                            onRescanActiveNotifications = viewModel::rescanActiveNotifications,
+                            onContactsPermissionChanged = viewModel::refreshPermissions,
+                            onConfirmContact = viewModel::confirmContactAsKnown,
+                            onLinkNicknameToKnown = viewModel::linkNicknameToKnown,
+                            onSaveUnknownPerson = viewModel::saveUnknownPerson,
+                            onDeleteKnownPerson = viewModel::deleteKnownPerson,
+                            onAddWatchRule = viewModel::addWatchRule,
+                            onToggleWatchRule = viewModel::toggleWatchRule,
+                            onDeleteWatchRule = viewModel::deleteWatchRule,
+                            onMarkReplied = viewModel::markMessageReplied,
+                            onMarkNotificationSpamOrPromo = viewModel::markNotificationSpamOrPromo,
+                            onNudgeNow = viewModel::nudgeMessageNow,
+                            onUpdateUpiMode = viewModel::updateUpiMode,
+                            onOpenNewExpense = {
+                                viewModel.clearUpiDraft()
+                                showUpiSheet = true
+                            },
+                            onAttachBillToExpense = viewModel::attachBillToExpense,
+                            onToggleExpenseSettled = viewModel::toggleExpenseSettled,
+                            onDeleteExpense = viewModel::deleteExpense
+                        )
+                    }
+                    composable(RembrandtRoute.PLACES.route) {
+                        PlacesScreen(
+                            placeTasks = placeTasks,
+                            currentPlace = currentPlace,
+                            isFetchingLocation = isFetchingLocation,
+                            onFetchLocation = viewModel::fetchLocationSnapshot,
+                            onAddPlaceTask = viewModel::addPlaceTask,
+                            onToggleChecklistItem = viewModel::togglePlaceChecklistItem,
+                            onToggleActive = viewModel::togglePlaceTaskActive,
+                            onDeleteTask = viewModel::deletePlaceTask,
+                            onTestArrival = viewModel::triggerPlaceArrivalNow
+                        )
+                    }
+                    composable(RembrandtRoute.SETTINGS.route) {
+                        val llmLabel = if (localLlmStatus.isLoaded) {
+                            "Active: ${localLlmStatus.activeModelName} (${localLlmStatus.activeBackendLabel}) — 100% free & offline"
+                        } else if (localLlmStatus.installedModels.isNotEmpty()) {
+                            "${localLlmStatus.installedModels.size} local .litertlm model(s) on phone — tap to chat or load"
+                        } else {
+                            "Runs purely on-phone with LiteRT-LM (Qwen3 / Gemma). Zero API keys or cloud costs."
+                        }
+                        SettingsScreen(
+                            settings = settings,
+                            permissionHealth = permissionHealth,
+                            onRefreshPermissions = viewModel::refreshPermissions,
+                            onUpdateDigestTime = viewModel::updateDigestTime,
+                            onUpdateReplyMode = viewModel::updateReplyMode,
+                            onUpdateUpiMode = viewModel::updateUpiMode,
+                            onSetMonitorWhatsApp = viewModel::setMonitorWhatsApp,
+                            onSetMonitorGmail = viewModel::setMonitorGmail,
+                            onSetMonitorMessages = viewModel::setMonitorMessages,
+                            onSetMonitorUpi = viewModel::setMonitorUpi,
+                            onSetFilterOtps = viewModel::setFilterOtps,
+                            onTestWhatsApp = viewModel::simulateMissedWhatsApp,
+                            onTestGmail = viewModel::simulateGmailPriority,
+                            onTestUpi = viewModel::simulateUpiPayment,
+                            onExportArchiveJson = viewModel::exportArchiveJson,
+                            onExportMarkdown = viewModel::exportTodayMarkdown,
+                            onImportArchiveJson = viewModel::importArchiveJson,
+                            localLlmLabel = llmLabel,
+                            onOpenPetrichor = { navController.navigate(ROUTE_PETRICHOR) }
+                        )
+                    }
+                    composable(ROUTE_PETRICHOR) {
+                        PetrichorScreen(
+                            messages = petrichorMessages,
+                            llmStatus = localLlmStatus,
+                            onNavigateBack = { navController.popBackStack() },
+                            onEnsureModelLoaded = viewModel::ensureSavedLocalModelLoaded,
+                            onSendMessage = viewModel::sendPetrichorMessage,
+                            onStopGeneration = viewModel::stopPetrichorGeneration,
+                            onResetChat = viewModel::resetPetrichorChat,
+                            onDownloadPreset = viewModel::downloadLocalModelPreset,
+                            onCancelDownload = viewModel::cancelLocalModelDownload,
+                            onImportModelUri = viewModel::importLocalModelUri,
+                            onLoadModel = viewModel::loadLocalModel,
+                            onUnloadModel = viewModel::unloadLocalModel,
+                            onSetPreferGpu = viewModel::setLocalLlmPreferGpu,
+                            onDeleteModel = viewModel::deleteLocalModel
+                        )
+                    }
+                }
+            }
+        }
+    }
+
+    if (showCaptureSheet) {
+        QuickCaptureSheet(
+            initialNoteText = sharedNoteDraft,
+            isRecording = isRecording,
+            recordingAmplitude = recordingAmplitude,
+            recordingSeconds = recordingSeconds,
+            currentPlace = currentPlace,
+            isFetchingLocation = isFetchingLocation,
+            deviceContacts = deviceContacts,
+            knownPeople = knownPeople,
+            hasContactsPermission = permissionHealth.readContactsGranted,
+            onContactsPermissionChanged = viewModel::refreshPermissions,
+            onConfirmContact = viewModel::confirmContactAsKnown,
+            onLinkNicknameToKnown = viewModel::linkNicknameToKnown,
+            onSaveUnknownPerson = viewModel::saveUnknownPerson,
+            onFetchLocation = viewModel::fetchLocationSnapshot,
+            onImportPhotoUri = viewModel::importPickedPhoto,
+            onStartRecording = viewModel::startVoiceRecording,
+            onStopAndSaveVoice = viewModel::stopVoiceRecordingAndSave,
+            onCancelRecording = viewModel::cancelVoiceRecording,
+            onSaveNoteOrPhoto = viewModel::saveQuickNote,
+            onDismiss = {
+                showCaptureSheet = false
+                viewModel.clearSharedNoteDraft()
+            }
+        )
+    }
+
+    if (showUpiSheet) {
+        UpiSplitSheet(
+            draft = pendingUpiDraft,
+            deviceContacts = deviceContacts,
+            knownPeople = knownPeople,
+            hasContactsPermission = permissionHealth.readContactsGranted,
+            onContactsPermissionChanged = viewModel::refreshPermissions,
+            onConfirmContact = viewModel::confirmContactAsKnown,
+            onLinkNicknameToKnown = viewModel::linkNicknameToKnown,
+            onSaveUnknownPerson = viewModel::saveUnknownPerson,
+            onImportPhotoUri = viewModel::importPickedPhoto,
+            onSaveExpense = { merchant, upiApp, amount, mode, people, participants, photoPath, loc ->
+                viewModel.saveExpenseSplit(
+                    merchant = merchant,
+                    upiApp = upiApp,
+                    amount = amount,
+                    splitMode = mode,
+                    peopleCount = people,
+                    participants = participants,
+                    billPhotoPath = photoPath,
+                    attachLocation = loc
+                )
+                showUpiSheet = false
+            },
+            onDismiss = {
+                showUpiSheet = false
+                viewModel.clearUpiDraft()
+            }
+        )
+    }
+}

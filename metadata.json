@@ -1,0 +1,6 @@
+{
+  "name": "Rembrandt",
+  "description": "Offline-first autobiographical memory companion with daily notification AI digests, missed-reply and UPI split overlays, place-tagged notes, and geofenced task alerts.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

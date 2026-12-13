@@ -1,0 +1,353 @@
+package com.example.domain
+
+import com.example.data.local.CapturedNotificationEntity
+import com.example.data.local.EmailGenre
+import com.example.data.local.ExpenseSplitEntity
+import com.example.data.local.GmailMessageEntity
+import com.example.data.local.KnownPersonEntity
+import com.example.data.local.MemoryEntryEntity
+import com.example.data.local.NotificationCategory
+import com.example.data.local.PlaceTaskEntity
+import com.example.data.local.SmsCategory
+import com.example.data.local.SmsRecordEntity
+import com.example.data.local.TransactionDirection
+import com.example.data.local.currentDayKey
+import com.example.data.local.formatTimeShort
+import java.util.Locale
+
+data class LocalModelPreset(
+    val id: String,
+    val name: String,
+    val fileName: String,
+    val downloadUrl: String,
+    val sizeLabel: String,
+    val minimumBytes: Long,
+    val summary: String
+)
+
+object PetrichorMemoryContext {
+
+    val presets: List<LocalModelPreset> = listOf(
+        LocalModelPreset(
+            id = "qwen3_0_6b",
+            name = "Qwen3 0.6B",
+            fileName = "Qwen3-0.6B.litertlm",
+            downloadUrl = "https://huggingface.co/litert-community/Qwen3-0.6B/resolve/main/Qwen3-0.6B.litertlm",
+            sizeLabel = "~614 MB",
+            minimumBytes = 350L * 1024L * 1024L,
+            summary = "Fast & lightweight on-device LLM. Runs cleanly on CPU or OpenCL GPU on most Android phones."
+        ),
+        LocalModelPreset(
+            id = "gemma_4_e2b",
+            name = "Gemma 4 E2B",
+            fileName = "gemma-4-E2B-it.litertlm",
+            downloadUrl = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm",
+            sizeLabel = "~2.6 GB",
+            minimumBytes = 1_500L * 1024L * 1024L,
+            summary = "Higher-capability conversational model. Best for phones with 8 GB+ RAM and plenty of storage."
+        )
+    )
+
+    private val queryStopWords = setOf(
+        "what", "when", "where", "who", "whom", "which", "why", "how", "did", "does", "do",
+        "is", "are", "was", "were", "the", "a", "an", "my", "me", "i", "to", "for", "of",
+        "in", "on", "at", "with", "about", "this", "that", "today", "month", "jarvis", "petrichor",
+        "tell", "show", "give", "please", "can", "you", "have", "has", "any", "all"
+    )
+
+    fun extractQueryTerms(query: String): List<String> {
+        return query.lowercase(Locale.ROOT)
+            .split(Regex("""[^a-z0-9₹]+"""))
+            .filter { it.length >= 2 && it !in queryStopWords }
+            .distinct()
+    }
+
+    fun buildContextBrief(
+        query: String,
+        memories: List<MemoryEntryEntity>,
+        expenses: List<ExpenseSplitEntity>,
+        unreplied: List<CapturedNotificationEntity>,
+        smsRecords: List<SmsRecordEntity>,
+        gmailMessages: List<GmailMessageEntity>,
+        placeTasks: List<PlaceTaskEntity>,
+        knownPeople: List<KnownPersonEntity>,
+        dayKey: String = currentDayKey()
+    ): String {
+        val terms = extractQueryTerms(query)
+        val monthPrefix = dayKey.take(7)
+
+        val monthSpend = LocalJournalSummarizer.calculateMonthlyExpenseTotal(
+            monthPrefix = monthPrefix,
+            smsRecords = smsRecords,
+            expenses = expenses
+        )
+        val todayExpenses = expenses.filter { it.dayKey == dayKey }
+        val unsettledSplits = expenses.filter { it.peopleCount > 1 && !it.isSettled }
+
+        val rankedMemories = memories
+            .sortedByDescending { mem ->
+                val text = "${mem.title} ${mem.body} ${mem.placeName.orEmpty()}".lowercase(Locale.ROOT)
+                val hits = terms.count { text.contains(it) }
+                hits * 1_000_000_000_000L + mem.createdAt
+            }
+            .take(5)
+
+        val rankedEmails = gmailMessages
+            .filter { it.genre != EmailGenre.SPAM.name }
+            .sortedByDescending { mail ->
+                val text = "${mail.senderName} ${mail.subject} ${mail.snippet}".lowercase(Locale.ROOT)
+                val hits = terms.count { text.contains(it) }
+                hits * 1_000_000_000_000L + mail.timestamp
+            }
+            .take(4)
+
+        val rankedSms = smsRecords
+            .filter { it.category == SmsCategory.TRANSACTION.name }
+            .sortedByDescending { sms ->
+                val text = "${sms.address} ${sms.merchant.orEmpty()} ${sms.body}".lowercase(Locale.ROOT)
+                val hits = terms.count { text.contains(it) }
+                hits * 1_000_000_000_000L + sms.timestamp
+            }
+            .take(4)
+
+        val matchedPeople = knownPeople.filter { p ->
+            terms.isEmpty() || terms.any { term ->
+                p.displayName.lowercase(Locale.ROOT).contains(term) ||
+                    p.nicknameList().any { it.lowercase(Locale.ROOT).contains(term) }
+            }
+        }.take(5)
+
+        return buildString {
+            appendLine("Date: $dayKey")
+            appendLine("Monthly Expenses ($monthPrefix): ₹${LocalJournalSummarizer.formatMoney(monthSpend)}")
+            if (todayExpenses.isNotEmpty()) {
+                val todayTotal = todayExpenses.sumOf { it.totalAmount }
+                appendLine("Today's Logged UPI/Splits (${todayExpenses.size}): ₹${LocalJournalSummarizer.formatMoney(todayTotal)}")
+            }
+            if (unsettledSplits.isNotEmpty()) {
+                appendLine("Unsettled Splits (${unsettledSplits.size}):")
+                unsettledSplits.take(4).forEach { sp ->
+                    val who = sp.participants.ifBlank { "${sp.peopleCount} people" }
+                    appendLine("- ${sp.merchant}: ₹${LocalJournalSummarizer.formatMoney(sp.totalAmount)} (₹${LocalJournalSummarizer.formatMoney(sp.perPersonAmount)}/person, with $who)")
+                }
+            }
+            if (unreplied.isNotEmpty()) {
+                appendLine("Awaiting Reply (${unreplied.size}):")
+                unreplied.take(5).forEach { msg ->
+                    appendLine("- ${msg.senderOrTitle} (${msg.appLabel}, ${formatTimeShort(msg.timestamp)}): ${msg.contentText.take(90)}")
+                }
+            }
+            if (rankedMemories.isNotEmpty()) {
+                appendLine("Memories & Notes:")
+                rankedMemories.forEach { m ->
+                    val place = m.placeName?.let { " @ $it" } ?: ""
+                    appendLine("- [${m.dayKey} ${formatTimeShort(m.createdAt)}]$place ${m.title}: ${m.body.take(100)}")
+                }
+            }
+            if (rankedSms.isNotEmpty()) {
+                appendLine("Recent Bank/UPI SMS:")
+                rankedSms.forEach { sms ->
+                    val amt = sms.amount?.let { "₹${LocalJournalSummarizer.formatMoney(it)}" } ?: ""
+                    val dir = if (sms.direction == TransactionDirection.CREDIT.name) "CR" else "DR"
+                    appendLine("- ${sms.merchant ?: sms.address} $amt ($dir) on ${sms.dayKey}")
+                }
+            }
+            if (rankedEmails.isNotEmpty()) {
+                appendLine("Recent Gmail:")
+                rankedEmails.forEach { email ->
+                    appendLine("- ${email.senderName}: ${email.subject.take(70)} [${email.genre}]")
+                }
+            }
+            val activePlaces = placeTasks.filter { it.isActive }
+            if (activePlaces.isNotEmpty()) {
+                appendLine("Active Place Reminders:")
+                activePlaces.take(4).forEach { pt ->
+                    appendLine("- ${pt.placeName}: ${pt.title}")
+                }
+            }
+            if (matchedPeople.isNotEmpty()) {
+                appendLine("Known People:")
+                matchedPeople.forEach { p ->
+                    val nicks = p.nicknameList().takeIf { it.isNotEmpty() }?.joinToString(", ")?.let { " (aka $it)" } ?: ""
+                    appendLine("- ${p.displayName}$nicks ${p.relationshipOrNote}".trim())
+                }
+            }
+        }.trim().take(2400)
+    }
+
+    fun buildPrompt(userMessage: String, memoryBrief: String): String {
+        return """
+[PERSONAL ON-DEVICE MEMORY CONTEXT]
+$memoryBrief
+
+[USER REQUEST]
+$userMessage
+""".trim()
+    }
+
+    /**
+     * Immediate zero-download local assistant that answers personal memory questions directly from SQLite
+     * even before the user downloads a .litertlm open-weight LLM.
+     */
+    fun answerLocallyWithoutLlm(
+        query: String,
+        memories: List<MemoryEntryEntity>,
+        expenses: List<ExpenseSplitEntity>,
+        unreplied: List<CapturedNotificationEntity>,
+        smsRecords: List<SmsRecordEntity>,
+        gmailMessages: List<GmailMessageEntity>,
+        placeTasks: List<PlaceTaskEntity>,
+        knownPeople: List<KnownPersonEntity>,
+        dayKey: String = currentDayKey()
+    ): String {
+        val q = query.lowercase(Locale.ROOT).trim()
+        val monthPrefix = dayKey.take(7)
+        val terms = extractQueryTerms(query)
+
+        if (q.contains("spend") || q.contains("expense") || q.contains("money") ||
+            q.contains("cost") || q.contains("split") || q.contains("owe") || q.contains("upi") ||
+            q.contains("paid") || q.contains("budget")
+        ) {
+            val monthlyTotal = LocalJournalSummarizer.calculateMonthlyExpenseTotal(monthPrefix, smsRecords, expenses)
+            val unsettled = expenses.filter { it.peopleCount > 1 && !it.isSettled }
+            val recentSmsTxns = smsRecords.filter {
+                it.category == SmsCategory.TRANSACTION.name && it.direction == TransactionDirection.DEBIT.name
+            }.take(4)
+
+            return buildString {
+                appendLine("Your $monthPrefix spending total is ₹${LocalJournalSummarizer.formatMoney(monthlyTotal)} (combining logged UPI splits + non-spam debit SMS).")
+                if (unsettled.isNotEmpty()) {
+                    appendLine()
+                    appendLine("Pending splits (${unsettled.size}):")
+                    unsettled.take(5).forEach { sp ->
+                        val withWho = sp.participants.ifBlank { "${sp.peopleCount} ways" }
+                        appendLine("• ${sp.merchant}: ₹${LocalJournalSummarizer.formatMoney(sp.totalAmount)} total (₹${LocalJournalSummarizer.formatMoney(sp.perPersonAmount)} each — $withWho)")
+                    }
+                } else {
+                    appendLine("No pending unsettled splits.")
+                }
+                if (recentSmsTxns.isNotEmpty()) {
+                    appendLine()
+                    appendLine("Recent debit SMS:")
+                    recentSmsTxns.forEach { sms ->
+                        appendLine("• ${sms.merchant ?: sms.address}: ₹${LocalJournalSummarizer.formatMoney(sms.amount ?: 0.0)} (${sms.dayKey})")
+                    }
+                }
+            }.trim()
+        }
+
+        if (q.contains("reply") || q.contains("replied") || q.contains("whatsapp") ||
+            q.contains("message") || q.contains("unread") || q.contains("chat")
+        ) {
+            return if (unreplied.isEmpty()) {
+                "You're all caught up — there are 0 captured WhatsApp, Gmail, or SMS messages awaiting a reply right now."
+            } else {
+                buildString {
+                    appendLine("You have ${unreplied.size} message(s) awaiting reply:")
+                    unreplied.take(6).forEach { msg ->
+                        appendLine("• ${msg.senderOrTitle} (${msg.appLabel} · ${formatTimeShort(msg.timestamp)}): \"${msg.contentText.take(90)}\"")
+                    }
+                }.trim()
+            }
+        }
+
+        if (q.contains("mail") || q.contains("gmail") || q.contains("email")) {
+            val nonSpam = gmailMessages.filter { it.genre != EmailGenre.SPAM.name }
+            if (nonSpam.isEmpty()) {
+                return "No Gmail threads are synced locally yet. Open the Inbox tab and tap Sync Gmail to pull your inbox."
+            }
+            val matched = if (terms.isNotEmpty()) {
+                nonSpam.filter { m ->
+                    val txt = "${m.senderName} ${m.subject} ${m.snippet}".lowercase(Locale.ROOT)
+                    terms.any { txt.contains(it) }
+                }.ifEmpty { nonSpam }
+            } else {
+                nonSpam
+            }
+            return buildString {
+                appendLine("Found ${matched.size} non-spam Gmail message(s):")
+                matched.take(5).forEach { mail ->
+                    appendLine("• ${mail.senderName} — ${mail.subject} [${mail.genre}]")
+                }
+            }.trim()
+        }
+
+        if (q.contains("place") || q.contains("errand") || q.contains("reminder") ||
+            q.contains("geofence") || q.contains("location") || q.contains("todo")
+        ) {
+            val active = placeTasks.filter { it.isActive }
+            return if (active.isEmpty()) {
+                "You don't have any active place reminders set up yet. You can add one on the Places tab."
+            } else {
+                buildString {
+                    appendLine("Active location reminders (${active.size}):")
+                    active.take(5).forEach { pt ->
+                        appendLine("• ${pt.placeName} (${pt.radiusMeters.toInt()}m): ${pt.title}")
+                    }
+                }.trim()
+            }
+        }
+
+        if (q.contains("summary") || q.contains("summarize") || q.contains("journal") || q.contains("today")) {
+            val dayMemories = memories.filter { it.dayKey == dayKey }
+            val dayExpenses = expenses.filter { it.dayKey == dayKey }
+            val digest = LocalJournalSummarizer.summarizeDay(
+                dayKey = dayKey,
+                notifications = unreplied.filter { it.dayKey == dayKey },
+                memories = dayMemories,
+                expenses = dayExpenses,
+                smsRecords = smsRecords.filter { it.dayKey == dayKey },
+                gmailMessages = gmailMessages.filter { it.dayKey == dayKey }
+            )
+            return buildString {
+                appendLine(digest.headline)
+                appendLine(digest.narrative)
+                if (digest.keyTakeaways.isNotBlank()) {
+                    appendLine()
+                    appendLine(digest.keyTakeaways)
+                }
+            }.trim()
+        }
+
+        // General keyword search across all local records
+        val matchedMemories = if (terms.isNotEmpty()) {
+            memories.filter { m ->
+                val txt = "${m.title} ${m.body} ${m.placeName.orEmpty()}".lowercase(Locale.ROOT)
+                terms.any { txt.contains(it) }
+            }
+        } else {
+            emptyList()
+        }
+        val matchedPeople = if (terms.isNotEmpty()) {
+            knownPeople.filter { p ->
+                val txt = "${p.displayName} ${p.nicknameList().joinToString(" ")} ${p.relationshipOrNote}".lowercase(Locale.ROOT)
+                terms.any { txt.contains(it) }
+            }
+        } else {
+            emptyList()
+        }
+
+        if (matchedMemories.isNotEmpty() || matchedPeople.isNotEmpty()) {
+            return buildString {
+                if (matchedPeople.isNotEmpty()) {
+                    appendLine("People matching your query:")
+                    matchedPeople.take(3).forEach { p ->
+                        val nicks = p.nicknameList().takeIf { it.isNotEmpty() }?.joinToString(", ")?.let { " (aka $it)" } ?: ""
+                        appendLine("• ${p.displayName}$nicks — ${p.relationshipOrNote.ifBlank { p.phoneOrHandle }}")
+                    }
+                    appendLine()
+                }
+                if (matchedMemories.isNotEmpty()) {
+                    appendLine("Matching timeline memories:")
+                    matchedMemories.take(4).forEach { m ->
+                        appendLine("• [${m.dayKey}] ${m.title}: ${m.body.take(100)}")
+                    }
+                }
+            }.trim()
+        }
+
+        return "Running in Instant Memory Mode (no LLM weights loaded yet). I can already answer questions about your expenses, splits, unreplied WhatsApp/Gmail chats, place errands, and saved notes.\n\nTo unlock full conversational Petrichor reasoning, drafting replies, and open-ended chat 100% offline, tap the Brain chip above to download Qwen3 0.6B (~614 MB) or import a local .litertlm model."
+    }
+}
+
+typealias JarvisMemoryContext = PetrichorMemoryContext

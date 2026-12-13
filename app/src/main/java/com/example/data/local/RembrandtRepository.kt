@@ -1,0 +1,727 @@
+package com.example.data.local
+
+import android.content.Context
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import com.example.domain.LocalJournalSummarizer
+import java.util.UUID
+
+class RembrandtRepository(
+    private val db: RembrandtDatabase,
+    private val prefs: RembrandtPreferences
+) {
+    constructor(context: Context) : this(
+        RembrandtDatabase.getInstance(context.applicationContext),
+        RembrandtPreferences(context.applicationContext)
+    )
+
+    val settingsFlow: Flow<RembrandtSettings> = prefs.settingsFlow
+
+    fun observeMemoriesForDay(dayKey: String): Flow<List<MemoryEntryEntity>> =
+        db.memoryDao().observeMemoriesForDay(dayKey)
+
+    fun observeActiveDays(): Flow<List<String>> =
+        db.memoryDao().observeActiveDays()
+
+    fun searchMemories(query: String): Flow<List<MemoryEntryEntity>> =
+        db.memoryDao().searchMemories(query)
+
+    fun observeDigestForDay(dayKey: String): Flow<DailyDigestEntity?> =
+        db.digestDao().observeDigestForDay(dayKey)
+
+    fun observeNotificationsForDay(dayKey: String): Flow<List<CapturedNotificationEntity>> =
+        db.notificationDao().observeNotificationsForDay(dayKey)
+
+    fun observeUnrepliedMessages(): Flow<List<CapturedNotificationEntity>> =
+        db.notificationDao().observeUnrepliedMessages()
+
+    fun observeAllRules(): Flow<List<ContactWatchRuleEntity>> =
+        db.contactWatchRuleDao().observeAllRules()
+
+    fun observeAllExpenses(): Flow<List<ExpenseSplitEntity>> =
+        db.expenseSplitDao().observeAllExpenses()
+
+    fun observeAllPlaceTasks(): Flow<List<PlaceTaskEntity>> =
+        db.placeTaskDao().observeAllPlaceTasks()
+
+    fun observeAllSms(): Flow<List<SmsRecordEntity>> =
+        db.smsDao().observeAllSms()
+
+    fun observeAllGmailMessages(): Flow<List<GmailMessageEntity>> =
+        db.gmailDao().observeAllMessages()
+
+    suspend fun saveScannedSms(records: List<SmsRecordEntity>) = withContext(Dispatchers.IO) {
+        if (records.isNotEmpty()) {
+            // Preserve user-marked promo/spam categories & imported flags across rescans
+            db.smsDao().insertAllIgnoreExisting(records)
+        }
+    }
+
+    suspend fun markSmsImported(id: String) = withContext(Dispatchers.IO) {
+        db.smsDao().markImported(id)
+    }
+
+    suspend fun updateSmsCategory(
+        id: String,
+        category: SmsCategory,
+        userMarked: Boolean = true
+    ) = withContext(Dispatchers.IO) {
+        db.smsDao().updateCategory(id, category.name, userMarked)
+    }
+
+    suspend fun saveGmailMessages(messages: List<GmailMessageEntity>) = withContext(Dispatchers.IO) {
+        if (messages.isEmpty()) return@withContext
+        val existingById = db.gmailDao().getAllMessages().associateBy { it.id }
+        val merged = messages.map { incoming ->
+            val old = existingById[incoming.id]
+            if (old != null && old.userMarkedCategory) {
+                incoming.copy(
+                    genre = old.genre,
+                    priorityLabel = old.priorityLabel,
+                    userMarkedCategory = true
+                )
+            } else {
+                incoming
+            }
+        }
+        db.gmailDao().upsertAll(merged)
+    }
+
+    suspend fun saveGmailMessage(message: GmailMessageEntity) = withContext(Dispatchers.IO) {
+        db.gmailDao().upsertMessage(message)
+    }
+
+    suspend fun getExistingApiGmailIds(): Set<String> = withContext(Dispatchers.IO) {
+        db.gmailDao().getAllMessages()
+            .filter { it.sourceType == "API" && it.bodyText.isNotBlank() }
+            .map { it.id }
+            .toSet()
+    }
+
+    suspend fun updateGmailGenre(
+        id: String,
+        genre: EmailGenre,
+        userMarked: Boolean = true
+    ) = withContext(Dispatchers.IO) {
+        val priority = when (genre) {
+            EmailGenre.SPAM -> "Spam"
+            EmailGenre.PROMOTIONS -> "Promo"
+            EmailGenre.FINANCE_BILLS -> "Receipt / Statement"
+            EmailGenre.WORK_ACTION -> "Actionable"
+            EmailGenre.TRAVEL_BOOKINGS -> "Itinerary"
+            EmailGenre.SHOPPING_ORDERS -> "Order Update"
+            EmailGenre.NEWSLETTERS -> "Digest"
+            EmailGenre.SOCIAL_UPDATES -> "FYI"
+        }
+        db.gmailDao().updateGenre(id, genre.name, priority, userMarked)
+    }
+
+    fun observeAllPeople(): Flow<List<KnownPersonEntity>> =
+        db.knownPersonDao().observeAllPeople()
+
+    suspend fun getAllPeople(): List<KnownPersonEntity> = withContext(Dispatchers.IO) {
+        db.knownPersonDao().getAllPeople()
+    }
+
+    suspend fun confirmContactAsKnownPerson(
+        displayName: String,
+        lookupKey: String,
+        phoneOrHandle: String,
+        aliasUsed: String? = null
+    ): KnownPersonEntity = withContext(Dispatchers.IO) {
+        val dao = db.knownPersonDao()
+        val existing = dao.findByLookupKey(lookupKey) ?: dao.findByDisplayName(displayName)
+        val mergedNicknames = buildList {
+            if (existing != null) addAll(existing.nicknameList())
+            if (!aliasUsed.isNullOrBlank() && !aliasUsed.equals(displayName, ignoreCase = true)) {
+                add(aliasUsed.trim())
+            }
+        }
+        val person = (existing ?: KnownPersonEntity(
+            displayName = displayName,
+            phoneOrHandle = phoneOrHandle,
+            contactLookupKey = lookupKey
+        )).copy(
+            displayName = displayName,
+            phoneOrHandle = phoneOrHandle.ifBlank { existing?.phoneOrHandle.orEmpty() },
+            contactLookupKey = lookupKey,
+            nicknamesJson = KnownPersonEntity.stringListToJson(mergedNicknames)
+        )
+        dao.upsertPerson(person)
+        person
+    }
+
+    suspend fun linkNicknameToKnownPerson(
+        nickname: String,
+        targetPerson: KnownPersonEntity
+    ): KnownPersonEntity = withContext(Dispatchers.IO) {
+        val updatedNicknames = targetPerson.nicknameList() + nickname.trim()
+        val updated = targetPerson.copy(
+            nicknamesJson = KnownPersonEntity.stringListToJson(updatedNicknames)
+        )
+        db.knownPersonDao().upsertPerson(updated)
+        updated
+    }
+
+    suspend fun saveUnknownPerson(
+        name: String,
+        relationshipOrNote: String,
+        phoneOrHandle: String = ""
+    ): KnownPersonEntity = withContext(Dispatchers.IO) {
+        val cleanName = name.trim()
+        val existing = db.knownPersonDao().findByDisplayName(cleanName)
+        val person = (existing ?: KnownPersonEntity(
+            displayName = cleanName
+        )).copy(
+            relationshipOrNote = relationshipOrNote.trim(),
+            phoneOrHandle = phoneOrHandle.trim()
+        )
+        db.knownPersonDao().upsertPerson(person)
+        person
+    }
+
+    suspend fun deleteKnownPerson(id: String) = withContext(Dispatchers.IO) {
+        db.knownPersonDao().deletePerson(id)
+    }
+
+    suspend fun saveMemory(entry: MemoryEntryEntity) = withContext(Dispatchers.IO) {
+        db.memoryDao().insertMemory(entry)
+    }
+
+    suspend fun getAllMemories(): List<MemoryEntryEntity> = withContext(Dispatchers.IO) {
+        db.memoryDao().getAllMemories()
+    }
+
+    suspend fun deleteMemory(id: String) = withContext(Dispatchers.IO) {
+        db.memoryDao().deleteMemoryById(id)
+    }
+
+    suspend fun insertCapturedNotification(notification: CapturedNotificationEntity) =
+        withContext(Dispatchers.IO) {
+            db.notificationDao().insertNotification(notification)
+        }
+
+    suspend fun getLatestActiveByKey(notifKey: String): CapturedNotificationEntity? =
+        withContext(Dispatchers.IO) {
+            db.notificationDao().getLatestActiveByKey(notifKey)
+        }
+
+    suspend fun updateActiveNotificationContent(
+        id: String,
+        senderOrTitle: String,
+        contentText: String,
+        timestamp: Long,
+        dayKey: String
+    ) = withContext(Dispatchers.IO) {
+        db.notificationDao().updateActiveNotificationContent(
+            id = id,
+            senderOrTitle = senderOrTitle,
+            contentText = contentText,
+            timestamp = timestamp,
+            dayKey = dayKey
+        )
+    }
+
+    suspend fun getAllUnrepliedMessages(): List<CapturedNotificationEntity> =
+        withContext(Dispatchers.IO) {
+            db.notificationDao().getAllUnrepliedMessages()
+        }
+
+    suspend fun getNotificationById(id: String): CapturedNotificationEntity? =
+        withContext(Dispatchers.IO) {
+            db.notificationDao().getNotificationById(id)
+        }
+
+    suspend fun getRecentUpiNotification(sinceMillis: Long): CapturedNotificationEntity? =
+        withContext(Dispatchers.IO) {
+            db.notificationDao().getRecentUpiNotification(sinceMillis)
+        }
+
+    suspend fun markNotificationReplied(id: String) = withContext(Dispatchers.IO) {
+        db.notificationDao().markReplied(id)
+    }
+
+    suspend fun markNotificationRepliedByKey(notifKey: String) = withContext(Dispatchers.IO) {
+        db.notificationDao().markRepliedByKey(notifKey)
+    }
+
+    suspend fun markNotificationSwipedAwayByKey(notifKey: String) = withContext(Dispatchers.IO) {
+        db.notificationDao().markSwipedAwayByKey(notifKey)
+    }
+
+    suspend fun markNotificationSpamOrPromo(id: String, isSpam: Boolean) = withContext(Dispatchers.IO) {
+        db.notificationDao().markNotificationSpamOrPromo(id, isSpam)
+    }
+
+    suspend fun markReminderTriggered(id: String) = withContext(Dispatchers.IO) {
+        db.notificationDao().markReminderTriggered(id)
+    }
+
+    suspend fun snoozeNotification(id: String, untilMillis: Long) = withContext(Dispatchers.IO) {
+        db.notificationDao().snoozeNotification(id, untilMillis)
+    }
+
+    suspend fun getPendingReminderNotifications(): List<CapturedNotificationEntity> =
+        withContext(Dispatchers.IO) {
+            db.notificationDao().getPendingReminderNotifications()
+        }
+
+    suspend fun getEnabledWatchRules(): List<ContactWatchRuleEntity> =
+        withContext(Dispatchers.IO) {
+            db.contactWatchRuleDao().getEnabledRules()
+        }
+
+    suspend fun saveWatchRule(rule: ContactWatchRuleEntity) = withContext(Dispatchers.IO) {
+        db.contactWatchRuleDao().upsertRule(rule)
+    }
+
+    suspend fun setWatchRuleEnabled(id: String, enabled: Boolean) = withContext(Dispatchers.IO) {
+        db.contactWatchRuleDao().setRuleEnabled(id, enabled)
+    }
+
+    suspend fun deleteWatchRule(id: String) = withContext(Dispatchers.IO) {
+        db.contactWatchRuleDao().deleteRule(id)
+    }
+
+    suspend fun saveExpenseWithMemory(
+        merchant: String,
+        upiApp: String,
+        totalAmount: Double,
+        splitMode: SplitMode,
+        peopleCount: Int,
+        participants: String,
+        billPhotoPath: String?,
+        placeName: String? = null,
+        latitude: Double? = null,
+        longitude: Double? = null
+    ) = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        val dayKey = currentDayKey(now)
+        val count = peopleCount.coerceAtLeast(1)
+        val perPerson = if (splitMode == SplitMode.NONE || count <= 1) totalAmount else totalAmount / count
+        val splitSummary = when {
+            splitMode == SplitMode.NONE || count <= 1 -> "Personal expense • ₹${LocalJournalSummarizer.formatMoney(totalAmount)}"
+            participants.isNotBlank() -> "Split $count ways (₹${LocalJournalSummarizer.formatMoney(perPerson)} each) with $participants"
+            else -> "Split $count ways • ₹${LocalJournalSummarizer.formatMoney(perPerson)} each"
+        }
+
+        val memoryId = UUID.randomUUID().toString()
+        val memory = MemoryEntryEntity(
+            id = memoryId,
+            type = MemoryType.EXPENSE.name,
+            title = "Paid ₹${LocalJournalSummarizer.formatMoney(totalAmount)} to $merchant",
+            body = splitSummary,
+            photoPath = billPhotoPath,
+            placeName = placeName,
+            latitude = latitude,
+            longitude = longitude,
+            amount = totalAmount,
+            splitSummary = splitSummary,
+            sourceApp = upiApp,
+            dayKey = dayKey,
+            createdAt = now
+        )
+        val expense = ExpenseSplitEntity(
+            memoryId = memoryId,
+            merchant = merchant,
+            upiApp = upiApp,
+            totalAmount = totalAmount,
+            splitMode = splitMode.name,
+            peopleCount = count,
+            participants = participants,
+            perPersonAmount = perPerson,
+            billPhotoPath = billPhotoPath,
+            isSettled = splitMode == SplitMode.NONE,
+            dayKey = dayKey,
+            createdAt = now
+        )
+        db.memoryDao().insertMemory(memory)
+        db.expenseSplitDao().upsertExpense(expense)
+    }
+
+    suspend fun setExpenseSettled(id: String, settled: Boolean) = withContext(Dispatchers.IO) {
+        db.expenseSplitDao().setSettled(id, settled)
+    }
+
+    suspend fun deleteExpense(id: String) = withContext(Dispatchers.IO) {
+        db.expenseSplitDao().deleteExpense(id)
+    }
+
+    suspend fun attachBillPhotoToExpense(expenseId: String, photoPath: String) =
+        withContext(Dispatchers.IO) {
+            val existing = db.expenseSplitDao().getExpenseById(expenseId) ?: return@withContext
+            db.expenseSplitDao().upsertExpense(existing.copy(billPhotoPath = photoPath))
+        }
+
+    suspend fun savePlaceTask(task: PlaceTaskEntity) = withContext(Dispatchers.IO) {
+        db.placeTaskDao().upsertPlaceTask(task)
+    }
+
+    suspend fun getActivePlaceTasks(): List<PlaceTaskEntity> = withContext(Dispatchers.IO) {
+        db.placeTaskDao().getActivePlaceTasks()
+    }
+
+    suspend fun getPlaceTaskById(id: String): PlaceTaskEntity? = withContext(Dispatchers.IO) {
+        db.placeTaskDao().getPlaceTaskById(id)
+    }
+
+    suspend fun setPlaceTaskActive(id: String, active: Boolean) = withContext(Dispatchers.IO) {
+        db.placeTaskDao().setActive(id, active)
+    }
+
+    suspend fun markPlaceTaskTriggered(id: String, timestamp: Long = System.currentTimeMillis()) =
+        withContext(Dispatchers.IO) {
+            db.placeTaskDao().updateLastTriggered(id, timestamp)
+        }
+
+    suspend fun deletePlaceTask(id: String) = withContext(Dispatchers.IO) {
+        db.placeTaskDao().deletePlaceTask(id)
+    }
+
+    suspend fun togglePlaceChecklistItem(taskId: String, itemId: String) =
+        withContext(Dispatchers.IO) {
+            val task = db.placeTaskDao().getPlaceTaskById(taskId) ?: return@withContext
+            val updated = ChecklistItem.listFromJson(task.checklistJson).map { item ->
+                if (item.id == itemId) item.copy(done = !item.done) else item
+            }
+            db.placeTaskDao().upsertPlaceTask(task.copy(checklistJson = ChecklistItem.listToJson(updated)))
+        }
+
+    /**
+     * Generates/refreshes the local TextRank + Entity-Clustered Daily Journal digest for [dayKey].
+     * Executes in milliseconds with zero network dependency.
+     */
+    suspend fun generateDailyDigest(dayKey: String = currentDayKey()): DailyDigestEntity =
+        withContext(Dispatchers.IO) {
+            val notifications = db.notificationDao().getNotificationsForDay(dayKey)
+            val memories = db.memoryDao().getMemoriesForDay(dayKey)
+            val expenses = db.expenseSplitDao().getExpensesForDay(dayKey)
+            val sms = db.smsDao().getSmsForDay(dayKey)
+            val emails = db.gmailDao().getMessagesForDay(dayKey)
+
+            val digest = LocalJournalSummarizer.summarizeDay(
+                dayKey = dayKey,
+                notifications = notifications,
+                memories = memories,
+                expenses = expenses,
+                smsRecords = sms,
+                gmailMessages = emails
+            )
+            db.digestDao().upsertDigest(digest)
+            db.notificationDao().markDaySummarized(dayKey)
+
+            // Prune summarized raw notifications older than configured retention days
+            val retentionDays = prefs.currentSettings().autoPruneDays.coerceAtLeast(1)
+            val cutoff = System.currentTimeMillis() - (retentionDays * 86_400_000L)
+            db.notificationDao().pruneOlderThan(cutoff)
+
+            digest
+        }
+
+    suspend fun updateDigestTime(hour: Int, minute: Int) = prefs.updateDigestTime(hour, minute)
+    suspend fun updateUpiPromptMode(mode: DeliveryMode) = prefs.updateUpiPromptMode(mode)
+    suspend fun updateDefaultReplyMode(mode: DeliveryMode) = prefs.updateDefaultReplyMode(mode)
+    suspend fun setMonitorWhatsApp(enabled: Boolean) = prefs.setMonitorWhatsApp(enabled)
+    suspend fun setMonitorGmail(enabled: Boolean) = prefs.setMonitorGmail(enabled)
+    suspend fun setMonitorMessages(enabled: Boolean) = prefs.setMonitorMessages(enabled)
+    suspend fun setMonitorUpi(enabled: Boolean) = prefs.setMonitorUpi(enabled)
+    suspend fun setFilterOtps(enabled: Boolean) = prefs.setFilterOtps(enabled)
+    suspend fun saveLocalModelConfig(modelPath: String, preferGpu: Boolean) =
+        prefs.saveLocalModelConfig(modelPath, preferGpu)
+
+    /**
+     * Exports all Rembrandt memories, digests, rules, expenses, and place tasks to portable JSON
+     * for local-first cross-device transfer or backup.
+     */
+    suspend fun exportArchiveJson(): String = withContext(Dispatchers.IO) {
+        val root = JSONObject()
+        root.put("format", "rembrandt_archive_v1")
+        root.put("exportedAt", System.currentTimeMillis())
+
+        val memoriesArr = JSONArray()
+        db.memoryDao().getAllMemories().forEach { m ->
+            memoriesArr.put(JSONObject().apply {
+                put("id", m.id)
+                put("type", m.type)
+                put("title", m.title)
+                put("body", m.body)
+                put("audioPath", m.audioPath)
+                put("audioDurationSec", m.audioDurationSec)
+                put("photoPath", m.photoPath)
+                put("placeName", m.placeName)
+                put("latitude", m.latitude)
+                put("longitude", m.longitude)
+                put("amount", m.amount)
+                put("currency", m.currency)
+                put("splitSummary", m.splitSummary)
+                put("sourceApp", m.sourceApp)
+                put("dayKey", m.dayKey)
+                put("createdAt", m.createdAt)
+            })
+        }
+        root.put("memories", memoriesArr)
+
+        val digestsArr = JSONArray()
+        db.digestDao().getAllDigests().forEach { d ->
+            digestsArr.put(JSONObject().apply {
+                put("dayKey", d.dayKey)
+                put("headline", d.headline)
+                put("narrative", d.narrative)
+                put("conversationsSummary", d.conversationsSummary)
+                put("gmailSummary", d.gmailSummary)
+                put("spendingSummary", d.spendingSummary)
+                put("placesNotesSummary", d.placesNotesSummary)
+                put("keyTakeaways", d.keyTakeaways)
+                put("notificationCount", d.notificationCount)
+                put("generatedAt", d.generatedAt)
+            })
+        }
+        root.put("digests", digestsArr)
+
+        val rulesArr = JSONArray()
+        db.contactWatchRuleDao().getAllRules().forEach { r ->
+            rulesArr.put(JSONObject().apply {
+                put("id", r.id)
+                put("contactName", r.contactName)
+                put("appFilter", r.appFilter)
+                put("delayMinutes", r.delayMinutes)
+                put("deliveryMode", r.deliveryMode)
+                put("isEnabled", r.isEnabled)
+                put("createdAt", r.createdAt)
+            })
+        }
+        root.put("watchRules", rulesArr)
+
+        val expensesArr = JSONArray()
+        db.expenseSplitDao().getAllExpenses().forEach { e ->
+            expensesArr.put(JSONObject().apply {
+                put("id", e.id)
+                put("memoryId", e.memoryId)
+                put("merchant", e.merchant)
+                put("upiApp", e.upiApp)
+                put("totalAmount", e.totalAmount)
+                put("splitMode", e.splitMode)
+                put("peopleCount", e.peopleCount)
+                put("participants", e.participants)
+                put("perPersonAmount", e.perPersonAmount)
+                put("billPhotoPath", e.billPhotoPath)
+                put("isSettled", e.isSettled)
+                put("dayKey", e.dayKey)
+                put("createdAt", e.createdAt)
+            })
+        }
+        root.put("expenses", expensesArr)
+
+        val placesArr = JSONArray()
+        db.placeTaskDao().getAllPlaceTasks().forEach { p ->
+            placesArr.put(JSONObject().apply {
+                put("id", p.id)
+                put("placeName", p.placeName)
+                put("latitude", p.latitude)
+                put("longitude", p.longitude)
+                put("radiusMeters", p.radiusMeters.toDouble())
+                put("title", p.title)
+                put("checklistJson", p.checklistJson)
+                put("deliveryMode", p.deliveryMode)
+                put("isActive", p.isActive)
+                put("lastTriggeredAt", p.lastTriggeredAt)
+                put("createdAt", p.createdAt)
+            })
+        }
+        root.put("placeTasks", placesArr)
+
+        val peopleArr = JSONArray()
+        db.knownPersonDao().getAllPeople().forEach { p ->
+            peopleArr.put(JSONObject().apply {
+                put("id", p.id)
+                put("displayName", p.displayName)
+                put("nicknamesJson", p.nicknamesJson)
+                put("relationshipOrNote", p.relationshipOrNote)
+                put("phoneOrHandle", p.phoneOrHandle)
+                put("contactLookupKey", p.contactLookupKey)
+                put("createdAt", p.createdAt)
+            })
+        }
+        root.put("knownPeople", peopleArr)
+
+        prefs.markBackupTimestamp()
+        root.toString(2)
+    }
+
+    suspend fun importArchiveJson(jsonText: String): Int = withContext(Dispatchers.IO) {
+        val root = JSONObject(jsonText)
+        var importedCount = 0
+
+        root.optJSONArray("memories")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                db.memoryDao().insertMemory(
+                    MemoryEntryEntity(
+                        id = o.optString("id", UUID.randomUUID().toString()),
+                        type = o.optString("type", MemoryType.NOTE.name),
+                        title = o.optString("title", ""),
+                        body = o.optString("body", ""),
+                        audioPath = o.optString("audioPath").takeIf { it.isNotBlank() && it != "null" },
+                        audioDurationSec = o.optInt("audioDurationSec", 0),
+                        photoPath = o.optString("photoPath").takeIf { it.isNotBlank() && it != "null" },
+                        placeName = o.optString("placeName").takeIf { it.isNotBlank() && it != "null" },
+                        latitude = if (o.has("latitude") && !o.isNull("latitude")) o.optDouble("latitude") else null,
+                        longitude = if (o.has("longitude") && !o.isNull("longitude")) o.optDouble("longitude") else null,
+                        amount = if (o.has("amount") && !o.isNull("amount")) o.optDouble("amount") else null,
+                        currency = o.optString("currency", "INR"),
+                        splitSummary = o.optString("splitSummary").takeIf { it.isNotBlank() && it != "null" },
+                        sourceApp = o.optString("sourceApp").takeIf { it.isNotBlank() && it != "null" },
+                        dayKey = o.optString("dayKey", currentDayKey()),
+                        createdAt = o.optLong("createdAt", System.currentTimeMillis())
+                    )
+                )
+                importedCount++
+            }
+        }
+
+        root.optJSONArray("digests")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                db.digestDao().upsertDigest(
+                    DailyDigestEntity(
+                        dayKey = o.optString("dayKey", currentDayKey()),
+                        headline = o.optString("headline", ""),
+                        narrative = o.optString("narrative", ""),
+                        conversationsSummary = o.optString("conversationsSummary", ""),
+                        gmailSummary = o.optString("gmailSummary", ""),
+                        spendingSummary = o.optString("spendingSummary", ""),
+                        placesNotesSummary = o.optString("placesNotesSummary", ""),
+                        keyTakeaways = o.optString("keyTakeaways", ""),
+                        notificationCount = o.optInt("notificationCount", 0),
+                        generatedAt = o.optLong("generatedAt", System.currentTimeMillis())
+                    )
+                )
+                importedCount++
+            }
+        }
+
+        root.optJSONArray("watchRules")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                db.contactWatchRuleDao().upsertRule(
+                    ContactWatchRuleEntity(
+                        id = o.optString("id", UUID.randomUUID().toString()),
+                        contactName = o.optString("contactName", ""),
+                        appFilter = o.optString("appFilter", AppFilter.ALL.name),
+                        delayMinutes = o.optInt("delayMinutes", 10),
+                        deliveryMode = o.optString("deliveryMode", DeliveryMode.OVERLAY.name),
+                        isEnabled = o.optBoolean("isEnabled", true),
+                        createdAt = o.optLong("createdAt", System.currentTimeMillis())
+                    )
+                )
+                importedCount++
+            }
+        }
+
+        root.optJSONArray("expenses")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                db.expenseSplitDao().upsertExpense(
+                    ExpenseSplitEntity(
+                        id = o.optString("id", UUID.randomUUID().toString()),
+                        memoryId = o.optString("memoryId", ""),
+                        merchant = o.optString("merchant", ""),
+                        upiApp = o.optString("upiApp", "UPI"),
+                        totalAmount = o.optDouble("totalAmount", 0.0),
+                        splitMode = o.optString("splitMode", SplitMode.NONE.name),
+                        peopleCount = o.optInt("peopleCount", 1),
+                        participants = o.optString("participants", ""),
+                        perPersonAmount = o.optDouble("perPersonAmount", 0.0),
+                        billPhotoPath = o.optString("billPhotoPath").takeIf { it.isNotBlank() && it != "null" },
+                        isSettled = o.optBoolean("isSettled", false),
+                        dayKey = o.optString("dayKey", currentDayKey()),
+                        createdAt = o.optLong("createdAt", System.currentTimeMillis())
+                    )
+                )
+                importedCount++
+            }
+        }
+
+        root.optJSONArray("placeTasks")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                db.placeTaskDao().upsertPlaceTask(
+                    PlaceTaskEntity(
+                        id = o.optString("id", UUID.randomUUID().toString()),
+                        placeName = o.optString("placeName", ""),
+                        latitude = o.optDouble("latitude", 0.0),
+                        longitude = o.optDouble("longitude", 0.0),
+                        radiusMeters = o.optDouble("radiusMeters", 200.0).toFloat(),
+                        title = o.optString("title", ""),
+                        checklistJson = o.optString("checklistJson", "[]"),
+                        deliveryMode = o.optString("deliveryMode", DeliveryMode.OVERLAY.name),
+                        isActive = o.optBoolean("isActive", true),
+                        lastTriggeredAt = if (o.has("lastTriggeredAt") && !o.isNull("lastTriggeredAt")) o.optLong("lastTriggeredAt") else null,
+                        createdAt = o.optLong("createdAt", System.currentTimeMillis())
+                    )
+                )
+                importedCount++
+            }
+        }
+
+        root.optJSONArray("knownPeople")?.let { arr ->
+            for (i in 0 until arr.length()) {
+                val o = arr.optJSONObject(i) ?: continue
+                db.knownPersonDao().upsertPerson(
+                    KnownPersonEntity(
+                        id = o.optString("id", UUID.randomUUID().toString()),
+                        displayName = o.optString("displayName", ""),
+                        nicknamesJson = o.optString("nicknamesJson", "[]"),
+                        relationshipOrNote = o.optString("relationshipOrNote", ""),
+                        phoneOrHandle = o.optString("phoneOrHandle", ""),
+                        contactLookupKey = o.optString("contactLookupKey").takeIf { it.isNotBlank() && it != "null" },
+                        createdAt = o.optLong("createdAt", System.currentTimeMillis())
+                    )
+                )
+                importedCount++
+            }
+        }
+
+        importedCount
+    }
+
+    suspend fun exportJournalMarkdown(dayKey: String): String = withContext(Dispatchers.IO) {
+        val digest = db.digestDao().observeDigestForDay(dayKey)
+        val memories = db.memoryDao().getMemoriesForDay(dayKey)
+        val expenses = db.expenseSplitDao().getExpensesForDay(dayKey)
+        val computedDigest = LocalJournalSummarizer.summarizeDay(
+            dayKey = dayKey,
+            notifications = db.notificationDao().getNotificationsForDay(dayKey),
+            memories = memories,
+            expenses = expenses
+        )
+        buildString {
+            appendLine("# Rembrandt Journal — ${formatDayHeader(dayKey)}")
+            appendLine()
+            appendLine("## Daily Summary")
+            appendLine("**${computedDigest.headline}**")
+            appendLine(computedDigest.narrative)
+            appendLine()
+            appendLine("### Highlights")
+            appendLine(computedDigest.keyTakeaways)
+            appendLine()
+            appendLine("### Conversations & Gmail")
+            appendLine("- **Chats:** ${computedDigest.conversationsSummary}")
+            appendLine("- **Gmail:** ${computedDigest.gmailSummary}")
+            appendLine()
+            appendLine("### Spending & Splits")
+            appendLine(computedDigest.spendingSummary)
+            appendLine()
+            if (memories.isNotEmpty()) {
+                appendLine("### Chronological Timeline")
+                memories.sortedBy { it.createdAt }.forEach { m ->
+                    val place = m.placeName?.let { " @ $it" } ?: ""
+                    appendLine("- **${formatTimeShort(m.createdAt)}** [${m.type}]$place — **${m.title}**: ${m.body}")
+                }
+            }
+        }
+    }
+}
