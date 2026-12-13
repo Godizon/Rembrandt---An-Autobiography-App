@@ -289,6 +289,13 @@ fun SettingsScreen(
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     PermissionRow(
+                        title = "Call History for Petrichor",
+                        subtitle = "Read recent incoming, outgoing and missed-call metadata locally",
+                        granted = permissionHealth.readCallLogGranted,
+                        onAction = { permLauncher.launch(arrayOf(Manifest.permission.READ_CALL_LOG)) }
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    PermissionRow(
                         title = "Contacts Matcher",
                         subtitle = "Matches split & mentioned names to your phonebook",
                         granted = permissionHealth.readContactsGranted,

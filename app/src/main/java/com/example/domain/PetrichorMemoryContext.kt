@@ -11,9 +11,12 @@ import com.example.data.local.PlaceTaskEntity
 import com.example.data.local.SmsCategory
 import com.example.data.local.SmsRecordEntity
 import com.example.data.local.TransactionDirection
+import com.example.system.CallLogRecord
 import com.example.data.local.currentDayKey
 import com.example.data.local.formatTimeShort
 import java.util.Locale
+import java.text.SimpleDateFormat
+import java.util.Date
 
 data class LocalModelPreset(
     val id: String,
@@ -71,6 +74,7 @@ object PetrichorMemoryContext {
         gmailMessages: List<GmailMessageEntity>,
         placeTasks: List<PlaceTaskEntity>,
         knownPeople: List<KnownPersonEntity>,
+        callLogs: List<CallLogRecord> = emptyList(),
         dayKey: String = currentDayKey()
     ): String {
         val terms = extractQueryTerms(query)
@@ -152,6 +156,30 @@ object PetrichorMemoryContext {
                     appendLine("- ${sms.merchant ?: sms.address} $amt ($dir) on ${sms.dayKey}")
                 }
             }
+            fun callDisplayName(call: CallLogRecord): String {
+                if (call.cachedName.isNotBlank()) return call.cachedName
+                val digits = call.number.filter(Char::isDigit).takeLast(10)
+                val known = knownPeople.firstOrNull { person ->
+                    val savedDigits = person.phoneOrHandle.filter(Char::isDigit).takeLast(10)
+                    digits.length >= 7 && savedDigits.length >= 7 && digits == savedDigits
+                }
+                return known?.displayName ?: call.number
+            }
+            val relevantCalls = callLogs.filter { call ->
+                val displayName = callDisplayName(call)
+                terms.isEmpty() || terms.any { term ->
+                    displayName.contains(term, ignoreCase = true) ||
+                        call.number.contains(term, ignoreCase = true)
+                }
+            }.take(12)
+            if (relevantCalls.isNotEmpty()) {
+                appendLine("Call History (local device call log):")
+                relevantCalls.forEach { call ->
+                    val who = callDisplayName(call)
+                    val duration = if (call.durationSeconds > 0) " · ${call.durationSeconds}s" else ""
+                    appendLine("- $who · ${call.directionLabel} · ${SimpleDateFormat("MMM d, yyyy h:mm a", Locale.getDefault()).format(Date(call.timestamp))}$duration")
+                }
+            }
             if (rankedEmails.isNotEmpty()) {
                 appendLine("Recent Gmail:")
                 rankedEmails.forEach { email ->
@@ -198,11 +226,37 @@ $userMessage
         gmailMessages: List<GmailMessageEntity>,
         placeTasks: List<PlaceTaskEntity>,
         knownPeople: List<KnownPersonEntity>,
+        callLogs: List<CallLogRecord> = emptyList(),
         dayKey: String = currentDayKey()
     ): String {
         val q = query.lowercase(Locale.ROOT).trim()
         val monthPrefix = dayKey.take(7)
         val terms = extractQueryTerms(query)
+
+        if (q.contains("call") || q.contains("called") || q.contains("phone") ||
+            q.contains("missed call") || q.contains("call log")
+        ) {
+            val matchedCalls = callLogs.filter { call ->
+                terms.isEmpty() || terms.any { term ->
+                    call.cachedName.contains(term, ignoreCase = true) ||
+                        call.number.contains(term, ignoreCase = true)
+                }
+            }.take(15)
+            return if (callLogs.isEmpty()) {
+                "I can't access call history yet. Enable Call History access in Rembrandt Settings, then ask again."
+            } else if (matchedCalls.isEmpty()) {
+                "I couldn't find matching calls in the available call history."
+            } else {
+                buildString {
+                    appendLine("Here are the matching calls:")
+                    matchedCalls.forEach { call ->
+                        val who = call.cachedName.ifBlank { call.number }
+                        val duration = if (call.durationSeconds > 0) " · ${call.durationSeconds}s" else ""
+                        appendLine("• $who — ${call.directionLabel} — ${SimpleDateFormat("MMM d, yyyy h:mm a", Locale.getDefault()).format(Date(call.timestamp))}$duration")
+                    }
+                }.trim()
+            }
+        }
 
         if (q.contains("spend") || q.contains("expense") || q.contains("money") ||
             q.contains("cost") || q.contains("split") || q.contains("owe") || q.contains("upi") ||

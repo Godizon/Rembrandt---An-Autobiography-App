@@ -179,6 +179,8 @@ fun RembrandtApp(viewModel: RembrandtViewModel) {
     val statusBanner by viewModel.statusBanner.collectAsStateWithLifecycle()
     val smsRecords by viewModel.smsRecords.collectAsStateWithLifecycle()
     val gmailMessages by viewModel.gmailMessages.collectAsStateWithLifecycle()
+    val callLogs by viewModel.callLogs.collectAsStateWithLifecycle()
+    val isScanningCallLogs by viewModel.isScanningCallLogs.collectAsStateWithLifecycle()
     val isScanningSms by viewModel.isScanningSms.collectAsStateWithLifecycle()
     val isSyncingGmail by viewModel.isSyncingGmail.collectAsStateWithLifecycle()
     val gmailSyncStatus by viewModel.gmailSyncStatus.collectAsStateWithLifecycle()
@@ -336,6 +338,10 @@ fun RembrandtApp(viewModel: RembrandtViewModel) {
                         InboxScreen(
                             smsRecords = smsRecords,
                             gmailMessages = gmailMessages,
+                            callLogs = callLogs,
+                            hasCallLogPermission = permissionHealth.readCallLogGranted,
+                            isScanningCallLogs = isScanningCallLogs,
+                            onScanCallLogs = viewModel::scanCallHistory,
                             expenses = expenses,
                             hasReadSmsPermission = permissionHealth.readSmsGranted,
                             isScanningSms = isScanningSms,

@@ -41,6 +41,8 @@ import com.example.system.AlertDispatcher
 import com.example.system.AudioPlayerHelper
 import com.example.system.CapturedPlace
 import com.example.system.ContactsHelper
+import com.example.system.CallLogScanner
+import com.example.system.CallLogRecord
 import com.example.system.EveningDigestReceiver
 import com.example.system.GeofenceManager
 import com.example.system.GmailSyncClient
@@ -79,7 +81,8 @@ data class PermissionHealth(
     val microphoneGranted: Boolean = false,
     val postNotificationsGranted: Boolean = true,
     val readSmsGranted: Boolean = false,
-    val readContactsGranted: Boolean = false
+    val readContactsGranted: Boolean = false,
+    val readCallLogGranted: Boolean = false
 )
 
 data class PendingUpiDraft(
@@ -224,6 +227,11 @@ class RembrandtViewModel @JvmOverloads constructor(
         repository.observeAllSms()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    private val _callLogs = MutableStateFlow<List<CallLogRecord>>(emptyList())
+    val callLogs: StateFlow<List<CallLogRecord>> = _callLogs.asStateFlow()
+    private val _isScanningCallLogs = MutableStateFlow(false)
+    val isScanningCallLogs: StateFlow<Boolean> = _isScanningCallLogs.asStateFlow()
+
     val gmailMessages: StateFlow<List<GmailMessageEntity>> =
         repository.observeAllGmailMessages()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -268,7 +276,8 @@ class RembrandtViewModel @JvmOverloads constructor(
             microphoneGranted = micGranted,
             postNotificationsGranted = postNotifGranted,
             readSmsGranted = SmsScanner.hasReadSmsPermission(appContext),
-            readContactsGranted = contactsGranted
+            readContactsGranted = contactsGranted,
+            readCallLogGranted = CallLogScanner.hasPermission(appContext)
         )
         if (notifGranted) {
             if (RembrandtNotificationListener.isListenerBound.value) {
@@ -756,6 +765,25 @@ class RembrandtViewModel @JvmOverloads constructor(
 
     // --- Past SMS & Gmail Inbox Categorization ---
 
+    fun scanCallHistory() {
+        if (_isScanningCallLogs.value) return
+        viewModelScope.launch {
+            if (!CallLogScanner.hasPermission(appContext)) {
+                _statusBanner.value = "Grant Call History permission to scan recent calls"
+                return@launch
+            }
+            _isScanningCallLogs.value = true
+            try {
+                _callLogs.value = CallLogScanner.readRecent(appContext, limit = 1000)
+                _statusBanner.value = "Loaded ${_callLogs.value.size} recent calls locally"
+            } catch (e: Exception) {
+                _statusBanner.value = "Call history scan failed: ${e.localizedMessage ?: "error"}"
+            } finally {
+                _isScanningCallLogs.value = false
+            }
+        }
+    }
+
     fun scanPastSms() {
         if (_isScanningSms.value) return
         viewModelScope.launch {
@@ -1092,7 +1120,14 @@ class RembrandtViewModel @JvmOverloads constructor(
             return
         }
 
-        // With a local model loaded, ask it for a strict structured intent before normal chat.
+        // Never let ordinary questions enter the action classifier. This keeps queries
+        // such as "when did Lakshmi last message me?" on the normal retrieval/chat path.
+        if (!PetrichorActionRouter.mayBeActionRequest(query)) {
+            continuePetrichorChat(query)
+            return
+        }
+
+        // Only explicit action-shaped requests are classified into app operations.
         if (localLlm.status.value.isLoaded) {
             localLlm.generateReply(
                 prompt = PetrichorActionRouter.buildClassificationPrompt(query),
@@ -1195,6 +1230,7 @@ class RembrandtViewModel @JvmOverloads constructor(
     private fun continuePetrichorChat(query: String) {
         viewModelScope.launch {
             val allMemories = repository.getAllMemories()
+            val callLogs = if (CallLogScanner.hasPermission(appContext)) CallLogScanner.readRecent(appContext) else emptyList()
             val todayKey = currentDayKey()
             val brief = PetrichorMemoryContext.buildContextBrief(
                 query = query,
@@ -1205,6 +1241,7 @@ class RembrandtViewModel @JvmOverloads constructor(
                 gmailMessages = gmailMessages.value,
                 placeTasks = placeTasks.value,
                 knownPeople = knownPeople.value,
+                callLogs = callLogs,
                 dayKey = todayKey
             )
 
@@ -1243,6 +1280,7 @@ class RembrandtViewModel @JvmOverloads constructor(
                                     gmailMessages = gmailMessages.value,
                                     placeTasks = placeTasks.value,
                                     knownPeople = knownPeople.value,
+                                    callLogs = callLogs,
                                     dayKey = todayKey
                                 )
                             }
@@ -1261,6 +1299,7 @@ class RembrandtViewModel @JvmOverloads constructor(
                                 gmailMessages = gmailMessages.value,
                                 placeTasks = placeTasks.value,
                                 knownPeople = knownPeople.value,
+                                callLogs = callLogs,
                                 dayKey = todayKey
                             )
                             _petrichorMessages.update { msgs ->
@@ -1287,6 +1326,7 @@ class RembrandtViewModel @JvmOverloads constructor(
                     gmailMessages = gmailMessages.value,
                     placeTasks = placeTasks.value,
                     knownPeople = knownPeople.value,
+                    callLogs = callLogs,
                     dayKey = todayKey
                 )
                 _petrichorMessages.update {

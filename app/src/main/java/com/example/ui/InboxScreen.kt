@@ -1,6 +1,7 @@
 package com.example.ui
 
 import android.Manifest
+import android.provider.CallLog
 import android.app.Activity
 import android.content.ClipData
 import android.content.ClipboardManager
@@ -44,6 +45,7 @@ import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.LocalOffer
 import androidx.compose.material.icons.rounded.MailOutline
+import androidx.compose.material.icons.rounded.Phone
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Sms
@@ -92,6 +94,7 @@ import com.example.data.local.formatDayHeader
 import com.example.data.local.formatTimeShort
 import com.example.domain.LocalJournalSummarizer
 import com.example.system.GmailSyncClient
+import com.example.system.CallLogRecord
 import com.example.ui.theme.JetBrainsMonoFontFamily
 import com.google.android.gms.auth.api.identity.Identity
 import java.util.Locale
@@ -101,6 +104,10 @@ import java.util.Locale
 fun InboxScreen(
     smsRecords: List<SmsRecordEntity>,
     gmailMessages: List<GmailMessageEntity>,
+    callLogs: List<CallLogRecord>,
+    hasCallLogPermission: Boolean,
+    isScanningCallLogs: Boolean,
+    onScanCallLogs: () -> Unit,
     expenses: List<ExpenseSplitEntity>,
     hasReadSmsPermission: Boolean,
     isScanningSms: Boolean,
@@ -122,7 +129,9 @@ fun InboxScreen(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    var activeTab by rememberSaveable { mutableStateOf(0) } // 0 = SMS, 1 = Gmail
+    var activeTab by rememberSaveable { mutableStateOf(0) } // 0 = SMS, 1 = Gmail, 2 = Calls
+    var callSearch by rememberSaveable { mutableStateOf("") }
+    var callFilter by rememberSaveable { mutableStateOf("All") }
     var smsFilter by rememberSaveable { mutableStateOf<SmsCategory?>(null) }
     var smsSearch by rememberSaveable { mutableStateOf("") }
     var gmailViewBySender by rememberSaveable { mutableStateOf(false) }
@@ -139,6 +148,13 @@ fun InboxScreen(
         if (granted) {
             onScanPastSms()
         }
+    }
+
+    val callLogPermLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        onRefreshPermissions()
+        if (granted) onScanCallLogs()
     }
 
     val gmailAuthLauncher = rememberLauncherForActivityResult(
@@ -220,7 +236,7 @@ fun InboxScreen(
                     SegmentedButton(
                         selected = activeTab == 0,
                         onClick = { activeTab = 0 },
-                        shape = SegmentedButtonDefaults.itemShape(0, 2),
+                        shape = SegmentedButtonDefaults.itemShape(0, 3),
                         modifier = Modifier.testTag("inbox_tab_sms")
                     ) {
                         Text("Past SMS (${smsRecords.size})")
@@ -228,10 +244,18 @@ fun InboxScreen(
                     SegmentedButton(
                         selected = activeTab == 1,
                         onClick = { activeTab = 1 },
-                        shape = SegmentedButtonDefaults.itemShape(1, 2),
+                        shape = SegmentedButtonDefaults.itemShape(1, 3),
                         modifier = Modifier.testTag("inbox_tab_gmail")
                     ) {
                         Text("Gmail (${gmailMessages.size})")
+                    }
+                    SegmentedButton(
+                        selected = activeTab == 2,
+                        onClick = { activeTab = 2 },
+                        shape = SegmentedButtonDefaults.itemShape(2, 3),
+                        modifier = Modifier.testTag("inbox_tab_calls")
+                    ) {
+                        Text("Calls (${callLogs.size})")
                     }
                 }
             }
@@ -428,7 +452,7 @@ fun InboxScreen(
                     )
                 }
             }
-        } else {
+        } else if (activeTab == 1) {
             item {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
@@ -667,6 +691,118 @@ fun InboxScreen(
                         onWatchSender = { onWatchGmailSender(email) },
                         onSaveMemory = { onSaveGmailToTimeline(email) }
                     )
+                }
+            }
+        } else {
+            item {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(Modifier.weight(1f)) {
+                                Text("Call History", style = MaterialTheme.typography.titleLarge)
+                                Text(
+                                    if (hasCallLogPermission) "Read recent call metadata from this device; it is not uploaded."
+                                    else "Grant call history permission to view recent calls.",
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                            Button(
+                                onClick = {
+                                    if (hasCallLogPermission) onScanCallLogs()
+                                    else callLogPermLauncher.launch(Manifest.permission.READ_CALL_LOG)
+                                },
+                                enabled = !isScanningCallLogs,
+                                modifier = Modifier.testTag("scan_call_logs_button")
+                            ) {
+                                if (isScanningCallLogs) {
+                                    CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+                                } else {
+                                    Icon(Icons.Rounded.Sync, contentDescription = null, modifier = Modifier.size(18.dp))
+                                }
+                                Spacer(Modifier.width(6.dp))
+                                Text(if (hasCallLogPermission) "Refresh" else "Allow")
+                            }
+                        }
+                        if (callLogs.isNotEmpty()) {
+                            Text("${callLogs.size} recent calls · ${callLogs.count { it.type == CallLog.Calls.MISSED_TYPE }} missed",
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+            item {
+                OutlinedTextField(
+                    value = callSearch,
+                    onValueChange = { callSearch = it },
+                    placeholder = { Text("Search name or phone number…") },
+                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().testTag("call_history_search")
+                )
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(listOf("All", "Incoming", "Outgoing", "Missed", "Rejected")) { filter ->
+                        FilterChip(
+                            selected = callFilter == filter,
+                            onClick = { callFilter = filter },
+                            label = { Text(filter) }
+                        )
+                    }
+                }
+            }
+            val filteredCalls = callLogs.filter { call ->
+                val typeMatches = when (callFilter) {
+                    "Incoming" -> call.type == CallLog.Calls.INCOMING_TYPE
+                    "Outgoing" -> call.type == CallLog.Calls.OUTGOING_TYPE
+                    "Missed" -> call.type == CallLog.Calls.MISSED_TYPE
+                    "Rejected" -> call.type == CallLog.Calls.REJECTED_TYPE
+                    else -> true
+                }
+                val q = callSearch.trim()
+                typeMatches && (q.isBlank() || call.cachedName.contains(q, true) || call.number.contains(q, true))
+            }
+            if (filteredCalls.isEmpty()) {
+                item {
+                    EmptyVaultCard(
+                        title = if (!hasCallLogPermission) "Call history permission needed" else if (callLogs.isEmpty()) "No calls loaded yet" else "No matching calls",
+                        body = if (!hasCallLogPermission) "Grant Call History permission in Settings, then return here and refresh."
+                            else if (callLogs.isEmpty()) "Tap Refresh to load recent calls from this device."
+                            else "Try another filter or search term."
+                    )
+                }
+            } else {
+                items(filteredCalls, key = { "${it.timestamp}-${it.number}-${it.type}" }) { call ->
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            Modifier.padding(14.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(Icons.Rounded.Phone, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(call.cachedName.ifBlank { call.number }, style = MaterialTheme.typography.titleMedium)
+                                Text(call.number, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(
+                                    "${call.directionLabel} · ${java.text.SimpleDateFormat("MMM d, yyyy · h:mm a", Locale.getDefault()).format(java.util.Date(call.timestamp))} · ${call.durationSeconds}s",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        }
+                    }
                 }
             }
         }
