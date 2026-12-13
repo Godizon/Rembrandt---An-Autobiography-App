@@ -1,6 +1,6 @@
 package com.example.system
 
-import android.app.BroadcastReceiver
+import android.content.BroadcastReceiver
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
