@@ -344,6 +344,7 @@ fun RembrandtApp(viewModel: RembrandtViewModel) {
                             gmailSyncRange = gmailSyncRange,
                             onSelectGmailSyncRange = viewModel::setGmailSyncRange,
                             onRefreshPermissions = viewModel::refreshPermissions,
+                            onRequestCallLogPermission = { /* launched by SettingsScreen permission control */ },
                             onScanPastSms = viewModel::scanPastSms,
                             onImportSmsAsExpense = viewModel::importSmsAsExpense,
                             onMarkSmsCategory = viewModel::markSmsCategory,
