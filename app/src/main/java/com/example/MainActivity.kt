@@ -398,6 +398,7 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
                             onToggleWatchRule = viewModel::toggleWatchRule,
                             onDeleteWatchRule = viewModel::deleteWatchRule,
                             onMarkReplied = viewModel::markMessageReplied,
+                            onDraftReply = viewModel::draftReplyToNotification,
                             onMarkNotificationSpamOrPromo = viewModel::markNotificationSpamOrPromo,
                             onNudgeNow = viewModel::nudgeMessageNow,
                             onUpdateUpiMode = viewModel::updateUpiMode,
