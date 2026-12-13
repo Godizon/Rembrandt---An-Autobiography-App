@@ -313,7 +313,7 @@ class RembrandtNotificationListener : NotificationListenerService() {
 
         // Proactive meeting/deadline suggestions: analyze only fresh notification events,
         // never active-notification replay. The user explicitly chooses whether to save or remind.
-        if (isNewOrUpdated && !fromActiveSync &&
+        if (!fromActiveSync &&
             (parsed.category == NotificationCategory.MESSAGE || parsed.category == NotificationCategory.EMAIL)
         ) {
             val candidate = ProactiveMessageDetector.detect(parsed.contentText)
