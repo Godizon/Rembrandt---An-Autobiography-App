@@ -374,8 +374,8 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
                             onMarkEmailGenre = viewModel::markGmailGenre,
                             onWatchGmailSender = viewModel::watchGmailSender,
                             onSaveGmailToTimeline = viewModel::saveGmailToTimeline,
-                            onDraftEmailReply = viewModel::draftReplyToEmail,
-                            onDraftSmsReply = viewModel::draftReplyToSms
+                            onDraftEmailReply = { email -> navController.navigate(ROUTE_PETRICHOR); viewModel.draftReplyToEmail(email) },
+                            onDraftSmsReply = { sms -> navController.navigate(ROUTE_PETRICHOR); viewModel.draftReplyToSms(sms) }
                         )
                     }
                     composable(RembrandtRoute.WATCHERS.route) {
@@ -400,7 +400,7 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
                             onToggleWatchRule = viewModel::toggleWatchRule,
                             onDeleteWatchRule = viewModel::deleteWatchRule,
                             onMarkReplied = viewModel::markMessageReplied,
-                            onDraftReply = viewModel::draftReplyToNotification,
+                            onDraftReply = { notification -> navController.navigate(ROUTE_PETRICHOR); viewModel.draftReplyToNotification(notification) },
                             onMarkNotificationSpamOrPromo = viewModel::markNotificationSpamOrPromo,
                             onNudgeNow = viewModel::nudgeMessageNow,
                             onUpdateUpiMode = viewModel::updateUpiMode,
