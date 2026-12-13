@@ -103,7 +103,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             RembrandtTheme {
-                RembrandtApp(viewModel = viewModel, openPetrichorFromAssistant = openPetrichorFromAssistant)
+                RembrandtApp(viewModel = viewModel, openPetrichorFromAssistant = openPetrichorFromAssistant, onAssistantVoiceStarted = { openPetrichorFromAssistant = false })
             }
         }
     }
@@ -146,7 +146,7 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Boolean = false) {
+fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Boolean = false, onAssistantVoiceStarted: () -> Unit = {}) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: RembrandtRoute.TIMELINE.route
@@ -468,7 +468,9 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
                             onLoadModel = viewModel::loadLocalModel,
                             onUnloadModel = viewModel::unloadLocalModel,
                             onSetPreferGpu = viewModel::setLocalLlmPreferGpu,
-                            onDeleteModel = viewModel::deleteLocalModel
+                            onDeleteModel = viewModel::deleteLocalModel,
+                            startVoiceOnOpen = openPetrichorFromAssistant,
+                            onAssistantVoiceStarted = onAssistantVoiceStarted
                         )
                     }
                 }
