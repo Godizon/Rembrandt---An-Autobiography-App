@@ -23,9 +23,13 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import com.example.MainActivity
 import com.example.data.local.ChecklistItem
+import com.example.data.local.MemoryEntryEntity
+import com.example.data.local.MemoryType
+import com.example.data.local.currentDayKey
 import com.example.data.local.RembrandtRepository
 import com.example.data.local.SplitMode
 import com.example.domain.LocalJournalSummarizer
+import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -311,6 +315,47 @@ object OverlayWindowHost {
                     onClose()
                 })
                 card.addView(actionRow)
+            }
+
+            AlertDispatcher.KIND_PROACTIVE_MESSAGE -> {
+                val messageText = intent.getStringExtra(AlertDispatcher.EXTRA_MESSAGE_TEXT).orEmpty()
+                val reminderAt = intent.getLongExtra(AlertDispatcher.EXTRA_REMINDER_AT, 0L)
+                val row = hRow()
+                row.addView(styledBtn("Save memory", primary = true) {
+                    ioScope.launch {
+                        val firstLine = messageText.lineSequence().firstOrNull().orEmpty().take(72)
+                        RembrandtRepository(ctx).saveMemory(
+                            MemoryEntryEntity(
+                                type = MemoryType.NOTE.name,
+                                title = firstLine.ifBlank { "Message from Petrichor" },
+                                body = messageText,
+                                sourceApp = "Petrichor · Incoming message",
+                                dayKey = currentDayKey(),
+                                createdAt = System.currentTimeMillis()
+                            )
+                        )
+                    }
+                    onClose()
+                })
+                if (reminderAt > System.currentTimeMillis()) {
+                    row.addView(spacerW(6))
+                    row.addView(styledBtn("Create reminder", primary = false) {
+                        ioScope.launch {
+                            PetrichorReminderScheduler.schedule(
+                                ctx,
+                                ScheduledPetrichorReminder(
+                                    id = UUID.randomUUID().toString(),
+                                    title = messageText.take(120),
+                                    triggerAtMillis = reminderAt
+                                )
+                            )
+                        }
+                        onClose()
+                    })
+                }
+                card.addView(row)
+                card.addView(spacerH(6))
+                card.addView(styledBtn("Not now", primary = false) { onClose() })
             }
 
             AlertDispatcher.KIND_PLACE_ARRIVAL -> {

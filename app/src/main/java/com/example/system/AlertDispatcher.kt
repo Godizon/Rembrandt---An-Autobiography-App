@@ -41,6 +41,9 @@ object AlertDispatcher {
     const val KIND_MISSED_REPLY = "MISSED_REPLY"
     const val KIND_UPI_PAYMENT = "UPI_PAYMENT"
     const val KIND_PLACE_ARRIVAL = "PLACE_ARRIVAL"
+    const val KIND_PROACTIVE_MESSAGE = "PROACTIVE_MESSAGE"
+    const val EXTRA_MESSAGE_TEXT = "extra_message_text"
+    const val EXTRA_REMINDER_AT = "extra_reminder_at"
 
     fun ensureChannels(context: Context) {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
@@ -278,6 +281,51 @@ object AlertDispatcher {
             .addAction(0, "Done", donePi)
 
         notifyIfPermitted(context, taskId.hashCode(), builder.build())
+    }
+
+    fun triggerProactiveMessagePrompt(
+        context: Context,
+        refId: String,
+        appLabel: String,
+        sender: String,
+        messageText: String,
+        reminderAtMillis: Long?
+    ) {
+        ensureChannels(context)
+        val title = "Petrichor noticed a possible plan"
+        val subtitle = "$appLabel · $sender\n$messageText"
+        if (Settings.canDrawOverlays(context)) {
+            val intent = Intent(context, RembrandtOverlayService::class.java).apply {
+                putExtra(EXTRA_ALERT_KIND, KIND_PROACTIVE_MESSAGE)
+                putExtra(EXTRA_REF_ID, refId)
+                putExtra(EXTRA_TITLE, title)
+                putExtra(EXTRA_SUBTITLE, subtitle)
+                putExtra(EXTRA_MESSAGE_TEXT, messageText)
+                putExtra(EXTRA_REMINDER_AT, reminderAtMillis ?: 0L)
+            }
+            val shown = try {
+                context.startService(intent)
+                true
+            } catch (_: Exception) {
+                OverlayWindowHost.show(context, intent)
+            }
+            if (shown) return
+        }
+        val openIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val pi = PendingIntent.getActivity(context, refId.hashCode(), openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val builder = NotificationCompat.Builder(context, CHANNEL_URGENT)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentTitle(title)
+            .setContentText("$appLabel · $sender")
+            .setStyle(NotificationCompat.BigTextStyle().bigText(subtitle))
+            .setCategory(NotificationCompat.CATEGORY_REMINDER)
+            .setAutoCancel(true)
+            .setContentIntent(pi)
+            .setPriority(NotificationCompat.PRIORITY_HIGH)
+        notifyIfPermitted(context, refId.hashCode(), builder.build())
     }
 
     fun postEveningDigestNotification(context: Context, headline: String, narrative: String) {

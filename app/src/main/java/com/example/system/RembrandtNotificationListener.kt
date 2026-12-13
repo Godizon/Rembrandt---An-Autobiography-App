@@ -21,6 +21,7 @@ import com.example.data.local.currentDayKey
 import com.example.domain.EmailCategorizer
 import com.example.domain.NotificationParsers
 import com.example.domain.ParsedNotification
+import com.example.domain.ProactiveMessageDetector
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -308,6 +309,30 @@ class RembrandtNotificationListener : NotificationListenerService() {
                 sourceType = "NOTIFICATION"
             )
             repo.saveGmailMessage(categorizedEmail)
+        }
+
+        // Proactive meeting/deadline suggestions: analyze only fresh notification events,
+        // never active-notification replay. The user explicitly chooses whether to save or remind.
+        if (isNewOrUpdated && !fromActiveSync &&
+            (parsed.category == NotificationCategory.MESSAGE || parsed.category == NotificationCategory.EMAIL)
+        ) {
+            val candidate = ProactiveMessageDetector.detect(parsed.contentText)
+            if (candidate != null) {
+                val dedupe = applicationContext.getSharedPreferences("proactive_message_prompts", Context.MODE_PRIVATE)
+                val signature = "${pkg}:${parsed.senderOrTitle}:${parsed.contentText.hashCode()}"
+                val previous = dedupe.getLong(signature, 0L)
+                if (notifTime - previous > 30 * 60_000L) {
+                    dedupe.edit().putLong(signature, notifTime).apply()
+                    AlertDispatcher.triggerProactiveMessagePrompt(
+                        context = applicationContext,
+                        refId = entity.id,
+                        appLabel = parsed.appLabel,
+                        sender = parsed.senderOrTitle,
+                        messageText = candidate.messageText,
+                        reminderAtMillis = candidate.reminderAtMillis
+                    )
+                }
+            }
         }
 
         // 1. Immediate UPI payment split & bill photo prompt
