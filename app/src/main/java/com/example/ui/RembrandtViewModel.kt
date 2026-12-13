@@ -226,8 +226,8 @@ class RembrandtViewModel @JvmOverloads constructor(
         repository.observeAllSms()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val callLogs: StateFlow<List<CallLogRecord>> = _callLogs.asStateFlow()
     private val _callLogs = MutableStateFlow<List<CallLogRecord>>(emptyList())
+    val callLogs: StateFlow<List<CallLogRecord>> = _callLogs.asStateFlow()
     private val _isScanningCallLogs = MutableStateFlow(false)
     val isScanningCallLogs: StateFlow<Boolean> = _isScanningCallLogs.asStateFlow()
 
