@@ -67,6 +67,18 @@ object PetrichorActionRouter {
         }.getOrNull()
     }
 
+    fun mayBeActionRequest(rawText: String): Boolean {
+        val text = rawText.trim()
+        if (text.isBlank()) return false
+        val explicitActionPatterns = listOf(
+            Regex("""^(please\\s+)?(remember|save|store|keep)\\b""", RegexOption.IGNORE_CASE),
+            Regex("""^(please\\s+)?(add|put)\\b.*\\b(memories|memory|notes|note)\\b""", RegexOption.IGNORE_CASE),
+            Regex("""^(please\\s+)?(make|create|set|schedule)\\b.*\\b(reminder|remind)\\b""", RegexOption.IGNORE_CASE),
+            Regex("""^remind\\s+me\\b""", RegexOption.IGNORE_CASE)
+        )
+        return explicitActionPatterns.any { it.containsMatchIn(text) }
+    }
+
     fun parse(rawText: String): PetrichorActionIntent? {
         val input = rawText.trim()
         if (input.isBlank()) return null
