@@ -42,6 +42,7 @@ import com.example.system.AudioPlayerHelper
 import com.example.system.CapturedPlace
 import com.example.system.ContactsHelper
 import com.example.system.CallLogScanner
+import com.example.system.CallLogRecord
 import com.example.system.EveningDigestReceiver
 import com.example.system.GeofenceManager
 import com.example.system.GmailSyncClient
