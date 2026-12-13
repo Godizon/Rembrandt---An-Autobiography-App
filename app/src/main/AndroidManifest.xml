@@ -82,6 +82,10 @@
             android:exported="false" />
 
         <receiver
+            android:name=".system.PetrichorReminderReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".system.MissedReplyReceiver"
             android:exported="false" />
 
