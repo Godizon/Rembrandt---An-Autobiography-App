@@ -373,7 +373,9 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
                             onGmailSyncError = viewModel::setGmailSyncError,
                             onMarkEmailGenre = viewModel::markGmailGenre,
                             onWatchGmailSender = viewModel::watchGmailSender,
-                            onSaveGmailToTimeline = viewModel::saveGmailToTimeline
+                            onSaveGmailToTimeline = viewModel::saveGmailToTimeline,
+                            onDraftEmailReply = viewModel::draftReplyToEmail,
+                            onDraftSmsReply = viewModel::draftReplyToSms
                         )
                     }
                     composable(RembrandtRoute.WATCHERS.route) {
