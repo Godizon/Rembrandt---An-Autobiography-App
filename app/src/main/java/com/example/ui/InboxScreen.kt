@@ -126,6 +126,8 @@ fun InboxScreen(
     onMarkEmailGenre: (GmailMessageEntity, EmailGenre) -> Unit,
     onWatchGmailSender: (GmailMessageEntity) -> Unit,
     onSaveGmailToTimeline: (GmailMessageEntity) -> Unit,
+    onDraftEmailReply: (GmailMessageEntity) -> Unit,
+    onDraftSmsReply: (SmsRecordEntity) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -448,7 +450,8 @@ fun InboxScreen(
                         sms = sms,
                         onOpen = { openedSmsId = sms.id },
                         onMarkSpam = { onMarkSmsCategory(sms, SmsCategory.SPAM) },
-                        onAddExpense = { onImportSmsAsExpense(sms) }
+                        onAddExpense = { onImportSmsAsExpense(sms) },
+                        onDraftReply = { onDraftSmsReply(sms) }
                     )
                 }
             }
@@ -689,7 +692,8 @@ fun InboxScreen(
                         onOpen = { openedEmailId = email.id },
                         onMarkSpam = { onMarkEmailGenre(email, EmailGenre.SPAM) },
                         onWatchSender = { onWatchGmailSender(email) },
-                        onSaveMemory = { onSaveGmailToTimeline(email) }
+                        onSaveMemory = { onSaveGmailToTimeline(email) },
+                        onDraftReply = { onDraftEmailReply(email) }
                     )
                 }
             }
@@ -863,7 +867,8 @@ private fun SmsRecordCard(
     sms: SmsRecordEntity,
     onOpen: () -> Unit,
     onMarkSpam: () -> Unit,
-    onAddExpense: () -> Unit
+    onAddExpense: () -> Unit,
+    onDraftReply: () -> Unit
 ) {
     val category = SmsCategory.entries.firstOrNull { it.name == sms.category } ?: SmsCategory.OTHER
     val direction = TransactionDirection.entries.firstOrNull { it.name == sms.direction } ?: TransactionDirection.UNKNOWN
@@ -1025,7 +1030,8 @@ private fun GmailMessageCard(
     onOpen: () -> Unit,
     onMarkSpam: () -> Unit,
     onWatchSender: () -> Unit,
-    onSaveMemory: () -> Unit
+    onSaveMemory: () -> Unit,
+    onDraftReply: () -> Unit
 ) {
     val genre = EmailGenre.entries.firstOrNull { it.name == email.genre } ?: EmailGenre.SOCIAL_UPDATES
     Card(
@@ -1102,6 +1108,7 @@ private fun GmailMessageCard(
                         Spacer(Modifier.width(4.dp))
                         Text("Watch")
                     }
+                    TextButton(onClick = onDraftReply) { Text("Draft Reply") }
                     TextButton(onClick = onSaveMemory) {
                         Icon(Icons.Rounded.BookmarkAdd, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
