@@ -1092,7 +1092,14 @@ class RembrandtViewModel @JvmOverloads constructor(
             return
         }
 
-        // With a local model loaded, ask it for a strict structured intent before normal chat.
+        // Never let ordinary questions enter the action classifier. This keeps queries
+        // such as "when did Lakshmi last message me?" on the normal retrieval/chat path.
+        if (!PetrichorActionRouter.mayBeActionRequest(query)) {
+            continuePetrichorChat(query)
+            return
+        }
+
+        // Only explicit action-shaped requests are classified into app operations.
         if (localLlm.status.value.isLoaded) {
             localLlm.generateReply(
                 prompt = PetrichorActionRouter.buildClassificationPrompt(query),
