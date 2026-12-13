@@ -226,6 +226,11 @@ class RembrandtViewModel @JvmOverloads constructor(
         repository.observeAllSms()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    val callLogs: StateFlow<List<CallLogRecord>> = _callLogs.asStateFlow()
+    private val _callLogs = MutableStateFlow<List<CallLogRecord>>(emptyList())
+    private val _isScanningCallLogs = MutableStateFlow(false)
+    val isScanningCallLogs: StateFlow<Boolean> = _isScanningCallLogs.asStateFlow()
+
     val gmailMessages: StateFlow<List<GmailMessageEntity>> =
         repository.observeAllGmailMessages()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -758,6 +763,25 @@ class RembrandtViewModel @JvmOverloads constructor(
     }
 
     // --- Past SMS & Gmail Inbox Categorization ---
+
+    fun scanCallHistory() {
+        if (_isScanningCallLogs.value) return
+        viewModelScope.launch {
+            if (!CallLogScanner.hasPermission(appContext)) {
+                _statusBanner.value = "Grant Call History permission to scan recent calls"
+                return@launch
+            }
+            _isScanningCallLogs.value = true
+            try {
+                _callLogs.value = CallLogScanner.readRecent(appContext, limit = 1000)
+                _statusBanner.value = "Loaded ${_callLogs.value.size} recent calls locally"
+            } catch (e: Exception) {
+                _statusBanner.value = "Call history scan failed: ${e.localizedMessage ?: "error"}"
+            } finally {
+                _isScanningCallLogs.value = false
+            }
+        }
+    }
 
     fun scanPastSms() {
         if (_isScanningSms.value) return
