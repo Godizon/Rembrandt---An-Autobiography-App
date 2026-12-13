@@ -5,6 +5,7 @@ import org.json.JSONObject
 sealed interface PetrichorActionIntent {
     data class CaptureMemory(val title: String, val body: String) : PetrichorActionIntent
     data class CreateReminder(val title: String, val triggerAtMillis: Long) : PetrichorActionIntent
+    data class NeedsClarification(val question: String) : PetrichorActionIntent
 }
 
 object PetrichorActionRouter {
@@ -48,6 +49,11 @@ object PetrichorActionRouter {
                     val now = System.currentTimeMillis()
                     if (title.isBlank() || triggerAt <= now + 30_000L || triggerAt > now + 366L * 24 * 60 * 60 * 1000) return null
                     return PetrichorActionIntent.CreateReminder(title, triggerAt)
+                }
+                "needs_clarification" -> {
+                    val question = json.optString("question").trim()
+                    if (question.isBlank()) return null
+                    return PetrichorActionIntent.NeedsClarification(question)
                 }
                 "capture_memory" -> Unit
                 else -> return null
