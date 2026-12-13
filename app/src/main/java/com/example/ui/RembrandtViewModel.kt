@@ -2,6 +2,7 @@ package com.example.ui
 
 import android.Manifest
 import android.app.Application
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
@@ -101,6 +102,25 @@ data class PetrichorChatMessage(
     val sourceTag: String = "",
     val isStreaming: Boolean = false
 )
+
+data class CommunicationDraftRequest(val kind: String, val subjectHint: String = "") {
+    companion object {
+        fun parse(text: String): CommunicationDraftRequest? {
+            val value = text.trim()
+            if (!Regex("""\b(?:draft|compose|write|craft|prepare)\b""", RegexOption.IGNORE_CASE).containsMatchIn(value)) return null
+            val lower = value.lowercase(Locale.ROOT)
+            val kind = when {
+                "email" in lower || "mail" in lower -> "email"
+                "whatsapp" in lower -> "WhatsApp message"
+                "sms" in lower || "text message" in lower -> "SMS"
+                "reply" in lower || "respond" in lower -> "chat reply"
+                else -> return null
+            }
+            val subject = Regex("""subject\s*[:=]\s*(.+)""", RegexOption.IGNORE_CASE).find(value)?.groupValues?.getOrNull(1).orEmpty()
+            return CommunicationDraftRequest(kind, subject)
+        }
+    }
+}
 
 typealias JarvisChatMessage = PetrichorChatMessage
 
@@ -1120,6 +1140,11 @@ class RembrandtViewModel @JvmOverloads constructor(
             return
         }
 
+        if (CommunicationDraftRequest.parse(query) != null) {
+            draftCommunication(query)
+            return
+        }
+
         // Never let ordinary questions enter the action classifier. This keeps queries
         // such as "when did Lakshmi last message me?" on the normal retrieval/chat path.
         if (!PetrichorActionRouter.mayBeActionRequest(query)) {
@@ -1224,6 +1249,87 @@ class RembrandtViewModel @JvmOverloads constructor(
                     )
                 }
             }
+        }
+    }
+
+    fun draftReplyToNotification(notification: CapturedNotificationEntity) {
+        val channel = when {
+            notification.packageName == "com.whatsapp" || notification.packageName == "com.whatsapp.w4b" -> "WhatsApp reply"
+            notification.category == NotificationCategory.EMAIL.name -> "email reply"
+            else -> "SMS reply"
+        }
+        val instruction = "Draft a concise, natural $channel to ${notification.senderOrTitle}. Respond to this exact message: ${notification.contentText}. Do not invent details."
+        draftCommunication(instruction, notification)
+    }
+
+    fun draftReplyToEmail(email: GmailMessageEntity) {
+        val source = CapturedNotificationEntity(packageName = "com.google.android.gm", appLabel = "Gmail", category = NotificationCategory.EMAIL.name, senderOrTitle = email.senderName, contentText = "Subject: ${email.subject}\n${email.bodyText.ifBlank { email.snippet }}")
+        draftCommunication("Draft an email reply to ${email.senderName} about ${email.subject}. Reply naturally to the message.", source, email.senderEmail)
+    }
+
+    fun draftReplyToSms(sms: SmsRecordEntity) {
+        val source = CapturedNotificationEntity(packageName = "com.google.android.apps.messaging", appLabel = "SMS", category = NotificationCategory.MESSAGE.name, senderOrTitle = sms.address, contentText = sms.body)
+        draftCommunication("Draft an SMS reply to ${sms.address}. Respond naturally to this text.", source)
+    }
+
+    private fun draftCommunication(query: String, sourceNotification: CapturedNotificationEntity? = null, emailAddress: String = "") {
+        val request = CommunicationDraftRequest.parse(query) ?: return
+        if (!localLlm.status.value.isLoaded) {
+            _petrichorMessages.update { it + PetrichorChatMessage(isUser = false, text = "Load your on-device LLM first to draft privately.", sourceTag = "Petrichor · Drafting") }
+            return
+        }
+        viewModelScope.launch {
+            val signals = repository.getCapturedSignalsSince(System.currentTimeMillis() - 3L * 86_400_000L)
+            val brief = PetrichorMemoryContext.buildContextBrief(
+                query = query, memories = repository.getAllMemories(), expenses = expenses.value,
+                unreplied = unrepliedMessages.value, smsRecords = smsRecords.value,
+                gmailMessages = gmailMessages.value, placeTasks = placeTasks.value,
+                knownPeople = knownPeople.value, callLogs = emptyList(),
+                capturedSignals = signals, dayKey = currentDayKey()
+            )
+            val prompt = """
+                You are Petrichor, a private writing assistant. Draft the requested ${request.kind}.
+                Use supplied context only when relevant. Do not invent facts, promises, dates, or attachments.
+                Output ONLY the finished message body, without commentary, markdown fences, recipient headers,
+                or claims that it was sent. Match the requested tone and preserve the user's meaning.
+                User instruction: $query
+                Relevant personal context (may be empty): $brief
+                Exact source message to reply to (if provided): ${sourceNotification?.senderOrTitle.orEmpty()}: ${sourceNotification?.contentText.orEmpty()}
+            """.trimIndent()
+            localLlm.generateReply(prompt = prompt, onTokenChunk = {}, onCompleted = { result ->
+                result.onSuccess { raw ->
+                    val body = raw.trim().trim('“', '”', '"').takeIf { it.isNotBlank() }
+                    if (body == null) {
+                        _petrichorMessages.update { it + PetrichorChatMessage(isUser = false, text = "I couldn't produce a usable draft. Please rephrase the instruction.", sourceTag = "Petrichor · Drafting") }
+                    } else {
+                        val intent = when (request.kind) {
+                            "email", "email reply" -> Intent(Intent.ACTION_SEND).apply {
+                                type = "message/rfc822"
+                                putExtra(Intent.EXTRA_SUBJECT, if (sourceNotification != null) "Re: ${sourceNotification.senderOrTitle}" else request.subjectHint)
+                                if (emailAddress.isNotBlank()) putExtra(Intent.EXTRA_EMAIL, arrayOf(emailAddress))
+                                putExtra(Intent.EXTRA_TEXT, body)
+                            }
+                            "WhatsApp message", "WhatsApp reply" -> Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"; putExtra(Intent.EXTRA_TEXT, body)
+                                setPackage(if (sourceNotification?.packageName == "com.whatsapp.w4b") "com.whatsapp.w4b" else "com.whatsapp")
+                            }
+                            else -> if (sourceNotification?.packageName == "com.google.android.apps.messaging") Intent(Intent.ACTION_SENDTO).apply { data = Uri.parse("smsto:${Uri.encode(sourceNotification.senderOrTitle)}"); putExtra("sms_body", body) } else Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, body) }
+                        }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        val opened = runCatching {
+                            appContext.startActivity(Intent.createChooser(intent, "Review your ${request.kind}").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+                        }.isSuccess
+                        _petrichorMessages.update {
+                            it + PetrichorChatMessage(
+                                isUser = false,
+                                text = "Draft prepared:\\n\\n$body\\n\\n" + if (opened) "A compose/share screen was opened. Review and edit before sending; nothing has been sent." else "I couldn't open a compatible app. You can copy this draft; nothing has been sent.",
+                                sourceTag = "Petrichor · Draft ready"
+                            )
+                        }
+                    }
+                }.onFailure { error ->
+                    _petrichorMessages.update { it + PetrichorChatMessage(isUser = false, text = "Drafting failed: ${error.localizedMessage ?: "local model error"}.", sourceTag = "Petrichor · Drafting") }
+                }
+            })
         }
     }
 
