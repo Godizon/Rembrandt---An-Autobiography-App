@@ -113,6 +113,7 @@ fun WatchersScreen(
     onToggleWatchRule: (String, Boolean) -> Unit,
     onDeleteWatchRule: (String) -> Unit,
     onMarkReplied: (String) -> Unit,
+    onDraftReply: (CapturedNotificationEntity) -> Unit,
     onMarkNotificationSpamOrPromo: (CapturedNotificationEntity) -> Unit,
     onNudgeNow: (CapturedNotificationEntity) -> Unit,
     onUpdateUpiMode: (DeliveryMode) -> Unit,
@@ -474,6 +475,11 @@ fun WatchersScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
+                                OutlinedButton(onClick = { onDraftReply(msg) }) {
+                                    Icon(Icons.Rounded.Email, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.width(4.dp))
+                                    Text("Draft Reply")
+                                }
                                 OutlinedButton(onClick = { onNudgeNow(msg) }) {
                                     Icon(Icons.Rounded.NotificationsActive, contentDescription = null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(4.dp))
