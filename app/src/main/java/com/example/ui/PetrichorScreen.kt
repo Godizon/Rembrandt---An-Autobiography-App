@@ -1,6 +1,14 @@
 package com.example.ui
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.speech.RecognitionListener
+import android.speech.RecognizerIntent
+import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -37,6 +45,8 @@ import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.FolderOpen
 import androidx.compose.material.icons.rounded.Memory
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.MicOff
 import androidx.compose.material.icons.rounded.OfflineBolt
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Stop
@@ -71,6 +81,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.core.content.ContextCompat
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -105,6 +116,8 @@ fun PetrichorScreen(
     onUnloadModel: () -> Unit,
     onSetPreferGpu: (Boolean) -> Unit,
     onDeleteModel: (String) -> Unit,
+    startVoiceOnOpen: Boolean = false,
+    onAssistantVoiceStarted: () -> Unit = {},
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
@@ -112,6 +125,13 @@ fun PetrichorScreen(
     var showModelSheet by remember { mutableStateOf(false) }
     var speakingMessageId by remember { mutableStateOf<String?>(null) }
     var ttsReady by remember { mutableStateOf(false) }
+    var isListening by remember { mutableStateOf(false) }
+    var speechRecognizer by remember { mutableStateOf<SpeechRecognizer?>(null) }
+    var speechStatus by remember { mutableStateOf<String?>(null) }
+    val speechPermissionLauncher = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) speechRecognizer = startLocalEnglishRecognition(context, { isListening = it }, { inputText = it }, { speechStatus = it })
+        else speechStatus = "Microphone permission is required for voice typing."
+    }
     val listState = rememberLazyListState()
 
     val tts = remember {
@@ -136,6 +156,25 @@ fun PetrichorScreen(
 
     LaunchedEffect(Unit) {
         onEnsureModelLoaded()
+    }
+
+    LaunchedEffect(startVoiceOnOpen) {
+        if (startVoiceOnOpen) {
+            onAssistantVoiceStarted()
+            val hasMicPermission = ContextCompat.checkSelfPermission(
+                context, Manifest.permission.RECORD_AUDIO
+            ) == PackageManager.PERMISSION_GRANTED
+            if (hasMicPermission) {
+                speechRecognizer = startLocalEnglishRecognition(
+                    context,
+                    { isListening = it },
+                    { inputText = it },
+                    { speechStatus = it }
+                )
+            } else {
+                speechPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+            }
+        }
     }
 
     LaunchedEffect(messages.size, messages.lastOrNull()?.text) {
@@ -430,6 +469,25 @@ fun PetrichorScreen(
                             .weight(1f)
                             .testTag("petrichor_input_field")
                     )
+                    IconButton(
+                        onClick = {
+                            if (isListening) {
+                                speechRecognizer?.cancel()
+                                speechRecognizer?.destroy()
+                                speechRecognizer = null
+                                isListening = false
+                                speechStatus = "Listening stopped."
+                            } else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                                speechRecognizer = startLocalEnglishRecognition(context, { isListening = it }, { inputText = it }, { speechStatus = it })
+                            } else speechPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                        },
+                        enabled = !llmStatus.isGenerating
+                    ) {
+                        Icon(
+                            imageVector = if (isListening) Icons.Rounded.MicOff else Icons.Rounded.Mic,
+                            contentDescription = if (isListening) "Stop voice typing" else "Start offline English voice typing"
+                        )
+                    }
                     if (llmStatus.isGenerating) {
                         Button(
                             onClick = onStopGeneration,
@@ -452,6 +510,9 @@ fun PetrichorScreen(
                             Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = "Send to Petrichor")
                         }
                     }
+                }
+                speechStatus?.let { status ->
+                    Text(status, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
                 }
             }
         }
@@ -688,5 +749,54 @@ private fun LocalModelManagerSheet(
                 Text("Import .litertlm File From Phone Storage")
             }
         }
+    }
+}
+
+private fun startLocalEnglishRecognition(
+    context: android.content.Context,
+    onListening: (Boolean) -> Unit,
+    onText: (String) -> Unit,
+    onStatus: (String?) -> Unit
+): SpeechRecognizer? {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S || !SpeechRecognizer.isOnDeviceRecognitionAvailable(context)) {
+        onStatus("On-device English speech recognition isn't available on this phone. No cloud fallback was used.")
+        return null
+    }
+    try {
+        val recognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
+        recognizer.setRecognitionListener(object : RecognitionListener {
+            override fun onReadyForSpeech(params: Bundle?) { onListening(true); onStatus("Listening in English on this device…") }
+            override fun onBeginningOfSpeech() = Unit
+            override fun onRmsChanged(rmsdB: Float) = Unit
+            override fun onBufferReceived(buffer: ByteArray?) = Unit
+            override fun onEndOfSpeech() { onListening(false); onStatus("Transcribing on this device…") }
+            override fun onError(error: Int) { onListening(false); onStatus("Voice typing stopped (recognition error $error). Try again."); recognizer.destroy() }
+            override fun onResults(results: Bundle?) {
+                onListening(false)
+                val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                if (!text.isNullOrBlank()) { onText(text); onStatus("English transcription ready. Review it before sending.") }
+                else onStatus("No speech was recognised. Try again.")
+                recognizer.destroy()
+            }
+            override fun onPartialResults(partialResults: Bundle?) {
+                val partial = partialResults?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
+                if (!partial.isNullOrBlank()) onText(partial)
+            }
+            override fun onEvent(eventType: Int, params: Bundle?) = Unit
+        })
+        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "en-US")
+            putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
+            putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+            putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
+        }
+        recognizer.startListening(intent)
+        return recognizer
+    } catch (error: Exception) {
+        onListening(false)
+        onStatus("Could not start on-device voice typing: " + (error.localizedMessage ?: "speech service unavailable"))
+        return null
     }
 }

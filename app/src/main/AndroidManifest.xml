@@ -68,6 +68,28 @@
         </provider>
 
         <service
+            android:name=".system.PetrichorVoiceInteractionService"
+            android:exported="true"
+            android:label="Petrichor"
+            android:permission="android.permission.BIND_VOICE_INTERACTION">
+            <intent-filter>
+                <action android:name="android.service.voice.VoiceInteractionService" />
+            </intent-filter>
+            <meta-data
+                android:name="android.voice_interaction"
+                android:resource="@xml/petrichor_voice_interaction" />
+        </service>
+
+        <service
+            android:name=".system.PetrichorVoiceInteractionSessionService"
+            android:exported="true"
+            android:permission="android.permission.BIND_VOICE_INTERACTION">
+            <intent-filter>
+                <action android:name="android.service.voice.VoiceInteractionSessionService" />
+            </intent-filter>
+        </service>
+
+        <service
             android:name=".system.RembrandtNotificationListener"
             android:exported="true"
             android:directBootAware="true"

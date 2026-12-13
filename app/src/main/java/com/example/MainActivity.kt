@@ -89,6 +89,11 @@ private enum class RembrandtRoute(
 class MainActivity : ComponentActivity() {
 
     private val viewModel: RembrandtViewModel by viewModels()
+    private var openPetrichorFromAssistant by mutableStateOf(false)
+
+    companion object {
+        const val EXTRA_OPEN_PETRICHOR_ASSISTANT = "com.example.extra.OPEN_PETRICHOR_ASSISTANT"
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -98,7 +103,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             RembrandtTheme {
-                RembrandtApp(viewModel = viewModel)
+                RembrandtApp(viewModel = viewModel, openPetrichorFromAssistant = openPetrichorFromAssistant, onAssistantVoiceStarted = { openPetrichorFromAssistant = false })
             }
         }
     }
@@ -110,6 +115,9 @@ class MainActivity : ComponentActivity() {
 
     private fun handleIncomingIntent(intent: Intent?) {
         val safeIntent = intent ?: return
+        if (safeIntent.getBooleanExtra(EXTRA_OPEN_PETRICHOR_ASSISTANT, false)) {
+            openPetrichorFromAssistant = true
+        }
         if (safeIntent.action == Intent.ACTION_SEND && safeIntent.type == "text/plain") {
             val shared = safeIntent.getStringExtra(Intent.EXTRA_TEXT).orEmpty()
             if (shared.isNotBlank()) {
@@ -138,10 +146,16 @@ class MainActivity : ComponentActivity() {
 }
 
 @Composable
-fun RembrandtApp(viewModel: RembrandtViewModel) {
+fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Boolean = false, onAssistantVoiceStarted: () -> Unit = {}) {
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: RembrandtRoute.TIMELINE.route
+
+    LaunchedEffect(openPetrichorFromAssistant) {
+        if (openPetrichorFromAssistant && currentRoute != ROUTE_PETRICHOR) {
+            navController.navigate(ROUTE_PETRICHOR) { launchSingleTop = true }
+        }
+    }
 
     val lifecycleOwner = LocalLifecycleOwner.current
     DisposableEffect(lifecycleOwner) {
@@ -454,7 +468,9 @@ fun RembrandtApp(viewModel: RembrandtViewModel) {
                             onLoadModel = viewModel::loadLocalModel,
                             onUnloadModel = viewModel::unloadLocalModel,
                             onSetPreferGpu = viewModel::setLocalLlmPreferGpu,
-                            onDeleteModel = viewModel::deleteLocalModel
+                            onDeleteModel = viewModel::deleteLocalModel,
+                            startVoiceOnOpen = openPetrichorFromAssistant,
+                            onAssistantVoiceStarted = onAssistantVoiceStarted
                         )
                     }
                 }
