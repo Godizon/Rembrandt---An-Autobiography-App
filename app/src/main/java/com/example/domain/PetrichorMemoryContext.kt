@@ -75,6 +75,7 @@ object PetrichorMemoryContext {
         placeTasks: List<PlaceTaskEntity>,
         knownPeople: List<KnownPersonEntity>,
         callLogs: List<CallLogRecord> = emptyList(),
+        capturedSignals: List<CapturedNotificationEntity> = emptyList(),
         dayKey: String = currentDayKey()
     ): String {
         val terms = extractQueryTerms(query)
@@ -178,6 +179,24 @@ object PetrichorMemoryContext {
                     val who = callDisplayName(call)
                     val duration = if (call.durationSeconds > 0) " · ${call.durationSeconds}s" else ""
                     appendLine("- $who · ${call.directionLabel} · ${SimpleDateFormat("MMM d, yyyy h:mm a", Locale.getDefault()).format(Date(call.timestamp))}$duration")
+                }
+            }
+            val rankedSignals = capturedSignals
+                .filterNot { it.isSpamOrPromo }
+                .sortedWith(
+                    compareByDescending<CapturedNotificationEntity> { signal ->
+                        val text = "${signal.senderOrTitle} ${signal.contentText} ${signal.appLabel}".lowercase(Locale.ROOT)
+                        terms.count { text.contains(it) }
+                    }.thenByDescending { it.timestamp }
+                )
+                .take(8)
+            if (rankedSignals.isNotEmpty()) {
+                appendLine("Captured notifications and app signals (last 3 days; ranked by relevance):")
+                rankedSignals.forEach { signal ->
+                    val match = terms.any { term ->
+                        "${signal.senderOrTitle} ${signal.contentText} ${signal.appLabel}".contains(term, ignoreCase = true)
+                    }
+                    appendLine("- [${signal.dayKey} ${formatTimeShort(signal.timestamp)}] ${signal.appLabel} / ${signal.category} / ${signal.senderOrTitle}: ${signal.contentText.take(180)}${if (match) " [query match]" else ""}")
                 }
             }
             if (rankedEmails.isNotEmpty()) {
