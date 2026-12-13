@@ -1262,7 +1262,17 @@ class RembrandtViewModel @JvmOverloads constructor(
         draftCommunication(instruction, notification)
     }
 
-    private fun draftCommunication(query: String, sourceNotification: CapturedNotificationEntity? = null) {
+    fun draftReplyToEmail(email: GmailMessageEntity) {
+        val source = CapturedNotificationEntity(packageName = "com.google.android.gm", appLabel = "Gmail", category = NotificationCategory.EMAIL.name, senderOrTitle = email.senderName, contentText = "Subject: ${email.subject}\n${email.bodyText.ifBlank { email.snippet }}")
+        draftCommunication("Draft an email reply to ${email.senderName} about ${email.subject}. Reply naturally to the message.", source, email.senderEmail)
+    }
+
+    fun draftReplyToSms(sms: SmsRecordEntity) {
+        val source = CapturedNotificationEntity(packageName = "com.google.android.apps.messaging", appLabel = "SMS", category = NotificationCategory.MESSAGE.name, senderOrTitle = sms.address, contentText = sms.body)
+        draftCommunication("Draft an SMS reply to ${sms.address}. Respond naturally to this text.", source)
+    }
+
+    private fun draftCommunication(query: String, sourceNotification: CapturedNotificationEntity? = null, emailAddress: String = "") {
         val request = CommunicationDraftRequest.parse(query) ?: return
         if (!localLlm.status.value.isLoaded) {
             _petrichorMessages.update { it + PetrichorChatMessage(isUser = false, text = "Load your on-device LLM first to draft privately.", sourceTag = "Petrichor · Drafting") }
@@ -1296,13 +1306,14 @@ class RembrandtViewModel @JvmOverloads constructor(
                             "email", "email reply" -> Intent(Intent.ACTION_SEND).apply {
                                 type = "message/rfc822"
                                 putExtra(Intent.EXTRA_SUBJECT, if (sourceNotification != null) "Re: ${sourceNotification.senderOrTitle}" else request.subjectHint)
+                                if (emailAddress.isNotBlank()) putExtra(Intent.EXTRA_EMAIL, arrayOf(emailAddress))
                                 putExtra(Intent.EXTRA_TEXT, body)
                             }
                             "WhatsApp message", "WhatsApp reply" -> Intent(Intent.ACTION_SEND).apply {
                                 type = "text/plain"; putExtra(Intent.EXTRA_TEXT, body)
                                 setPackage(if (sourceNotification?.packageName == "com.whatsapp.w4b") "com.whatsapp.w4b" else "com.whatsapp")
                             }
-                            else -> Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, body) }
+                            else -> if (sourceNotification?.packageName == "com.google.android.apps.messaging") Intent(Intent.ACTION_SENDTO).apply { data = Uri.parse("smsto:${Uri.encode(sourceNotification.senderOrTitle)}"); putExtra("sms_body", body) } else Intent(Intent.ACTION_SEND).apply { type = "text/plain"; putExtra(Intent.EXTRA_TEXT, body) }
                         }.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         val opened = runCatching {
                             appContext.startActivity(Intent.createChooser(intent, "Review your ${request.kind}").addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
