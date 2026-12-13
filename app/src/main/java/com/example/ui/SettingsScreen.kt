@@ -60,6 +60,7 @@ fun SettingsScreen(
     settings: RembrandtSettings,
     permissionHealth: PermissionHealth,
     onRefreshPermissions: () -> Unit,
+    onRequestCallLogPermission: () -> Unit,
     onUpdateDigestTime: (Int, Int) -> Unit,
     onUpdateReplyMode: (DeliveryMode) -> Unit,
     onUpdateUpiMode: (DeliveryMode) -> Unit,
@@ -286,6 +287,13 @@ fun SettingsScreen(
                         onAction = {
                             permLauncher.launch(arrayOf(Manifest.permission.READ_SMS))
                         }
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    PermissionRow(
+                        title = "Call History for Petrichor",
+                        subtitle = "Read recent incoming, outgoing and missed-call metadata locally",
+                        granted = permissionHealth.readCallLogGranted,
+                        onAction = onRequestCallLogPermission
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     PermissionRow(
