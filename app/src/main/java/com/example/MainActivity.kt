@@ -28,6 +28,9 @@ import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.rounded.MoreHoriz
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -227,6 +230,7 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
 
     var showCaptureSheet by remember { mutableStateOf(false) }
     var showUpiSheet by remember { mutableStateOf(false) }
+    var showMoreNavigation by remember { mutableStateOf(false) }
 
     val snackbarHostState = remember { SnackbarHostState() }
 
@@ -288,8 +292,17 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
             },
             bottomBar = {
                 if (!useRail && currentRoute != ROUTE_PETRICHOR) {
-                    NavigationBar(containerColor = MaterialTheme.colorScheme.surface) {
-                        RembrandtRoute.entries.forEach { dest ->
+                    NavigationBar(
+                        containerColor = MaterialTheme.colorScheme.surface,
+                        windowInsets = WindowInsets(0, 0, 0, 0)
+                    ) {
+                        val primaryDestinations = listOf(
+                            RembrandtRoute.COMMAND,
+                            RembrandtRoute.TIMELINE,
+                            RembrandtRoute.INBOX,
+                            RembrandtRoute.WATCHERS
+                        )
+                        primaryDestinations.forEach { dest ->
                             val selected = currentRoute == dest.route
                             NavigationBarItem(
                                 selected = selected,
@@ -306,9 +319,54 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
                                         contentDescription = stringResource(dest.labelRes)
                                     )
                                 },
-                                label = { Text(stringResource(dest.labelRes)) },
+                                label = { Text(stringResource(dest.labelRes), maxLines = 1) },
                                 modifier = Modifier.testTag("nav_${dest.route}")
                             )
+                        }
+                        val moreSelected = currentRoute == RembrandtRoute.REMINDERS.route ||
+                            currentRoute == RembrandtRoute.PLACES.route ||
+                            currentRoute == RembrandtRoute.SETTINGS.route
+                        androidx.compose.foundation.layout.Box {
+                            NavigationBarItem(
+                                selected = moreSelected,
+                                onClick = { showMoreNavigation = true },
+                                icon = {
+                                    Icon(
+                                        imageVector = Icons.Rounded.MoreHoriz,
+                                        contentDescription = "More destinations"
+                                    )
+                                },
+                                label = { Text("More", maxLines = 1) },
+                                modifier = Modifier.testTag("nav_more")
+                            )
+                            DropdownMenu(
+                                expanded = showMoreNavigation,
+                                onDismissRequest = { showMoreNavigation = false }
+                            ) {
+                                listOf(
+                                    RembrandtRoute.REMINDERS to "Reminders",
+                                    RembrandtRoute.PLACES to "Places",
+                                    RembrandtRoute.SETTINGS to "Settings"
+                                ).forEach { (dest, label) ->
+                                    DropdownMenuItem(
+                                        text = { Text(label) },
+                                        leadingIcon = {
+                                            Icon(
+                                                if (currentRoute == dest.route) dest.selectedIcon else dest.unselectedIcon,
+                                                contentDescription = null
+                                            )
+                                        },
+                                        onClick = {
+                                            showMoreNavigation = false
+                                            navController.navigate(dest.route) {
+                                                popUpTo(RembrandtRoute.TIMELINE.route) { saveState = true }
+                                                launchSingleTop = true
+                                                restoreState = true
+                                            }
+                                        }
+                                    )
+                                }
+                            }
                         }
                     }
                 }

@@ -527,7 +527,7 @@ fun PetrichorScreen(
             }
         }
 
-        if (llmStatus.isGenerating || llmStatus.isLoading) {
+        if (llmStatus.isLoading) {
             val transition = rememberInfiniteTransition(label = "petrichor-thinking")
             val pulse by transition.animateFloat(
                 initialValue = 0.88f,
