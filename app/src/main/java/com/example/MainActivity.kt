@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Tune
@@ -23,6 +24,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Inbox
+import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.Tune
@@ -61,8 +63,10 @@ import androidx.navigation.compose.rememberNavController
 import com.example.system.AlertDispatcher
 import com.example.ui.InboxScreen
 import com.example.ui.PetrichorScreen
+import com.example.ui.PetrichorCommandCentreScreen
 import com.example.ui.PendingUpiDraft
 import com.example.ui.PlacesScreen
+import com.example.ui.RemindersScreen
 import com.example.ui.QuickCaptureSheet
 import com.example.ui.RembrandtViewModel
 import com.example.ui.SettingsScreen
@@ -79,9 +83,11 @@ private enum class RembrandtRoute(
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector
 ) {
+    COMMAND("command", R.string.tab_command, Icons.Rounded.AutoAwesome, Icons.Outlined.AutoStories),
     TIMELINE("timeline", R.string.tab_timeline, Icons.Rounded.AutoStories, Icons.Outlined.AutoStories),
     INBOX("inbox", R.string.tab_inbox, Icons.Rounded.Inbox, Icons.Outlined.Inbox),
     WATCHERS("watchers", R.string.tab_watchers, Icons.Rounded.NotificationsActive, Icons.Outlined.NotificationsActive),
+    REMINDERS("reminders", R.string.tab_reminders, Icons.Rounded.Alarm, Icons.Outlined.Alarm),
     PLACES("places", R.string.tab_places, Icons.Rounded.Place, Icons.Outlined.Place),
     SETTINGS("settings", R.string.tab_settings, Icons.Rounded.Tune, Icons.Outlined.Tune)
 }
@@ -151,6 +157,14 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: RembrandtRoute.TIMELINE.route
 
+    LaunchedEffect(currentRoute) {
+        if (currentRoute == RembrandtRoute.COMMAND.route) {
+            viewModel.rebuildPetrichorKnowledgeGraph()
+            viewModel.refreshRecurringPayments()
+            viewModel.refreshWeeklyFinancialReport()
+        }
+    }
+
     LaunchedEffect(openPetrichorFromAssistant) {
         if (openPetrichorFromAssistant && currentRoute != ROUTE_PETRICHOR) {
             navController.navigate(ROUTE_PETRICHOR) { launchSingleTop = true }
@@ -164,6 +178,7 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
                 viewModel.refreshPermissions()
                 viewModel.autoHealNotificationListener()
                 viewModel.rescanActiveNotifications()
+                viewModel.refreshPetrichorInsights()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -204,6 +219,11 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
     val listenerConnected by viewModel.listenerConnected.collectAsStateWithLifecycle()
     val localLlmStatus by viewModel.localLlmStatus.collectAsStateWithLifecycle()
     val petrichorMessages by viewModel.petrichorMessages.collectAsStateWithLifecycle()
+    val knowledgeNodes by viewModel.knowledgeNodes.collectAsStateWithLifecycle()
+    val knowledgeEdges by viewModel.knowledgeEdges.collectAsStateWithLifecycle()
+    val petrichorEvents by viewModel.petrichorEvents.collectAsStateWithLifecycle()
+    val recurringPayments by viewModel.recurringPayments.collectAsStateWithLifecycle()
+    val weeklyFinancialReport by viewModel.weeklyFinancialReport.collectAsStateWithLifecycle()
 
     var showCaptureSheet by remember { mutableStateOf(false) }
     var showUpiSheet by remember { mutableStateOf(false) }
@@ -329,6 +349,32 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
                     startDestination = RembrandtRoute.TIMELINE.route,
                     modifier = Modifier.weight(1f)
                 ) {
+                    composable(RembrandtRoute.COMMAND.route) {
+                        PetrichorCommandCentreScreen(
+                            notifications = dayNotifications,
+                            unreplied = unrepliedMessages,
+                            memories = memories,
+                            people = knownPeople,
+                            places = placeTasks,
+                            expenses = expenses,
+                            sms = smsRecords,
+                            emails = gmailMessages,
+                            events = petrichorEvents,
+                            recurringPayments = recurringPayments,
+                            graphNodes = knowledgeNodes,
+                            graphEdges = knowledgeEdges,
+                            onConfirmEvent = viewModel::confirmEvent,
+                            onDismissEvent = viewModel::dismissEvent,
+                            onConfirmRecurring = viewModel::confirmRecurringPayment,
+                            weeklyReport = weeklyFinancialReport,
+                            onRefreshInsights = viewModel::refreshPetrichorInsights,
+                            onRefreshWeekly = viewModel::refreshWeeklyFinancialReport,
+                            onAskPetrichor = { prompt ->
+                                navController.navigate(ROUTE_PETRICHOR) { launchSingleTop = true }
+                                viewModel.sendPetrichorMessage(prompt)
+                            }
+                        )
+                    }
                     composable(RembrandtRoute.TIMELINE.route) {
                         TimelineScreen(
                             selectedDayKey = selectedDayKey,
@@ -413,6 +459,7 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
                             onDeleteExpense = viewModel::deleteExpense
                         )
                     }
+                    composable(RembrandtRoute.REMINDERS.route) { RemindersScreen() }
                     composable(RembrandtRoute.PLACES.route) {
                         PlacesScreen(
                             placeTasks = placeTasks,

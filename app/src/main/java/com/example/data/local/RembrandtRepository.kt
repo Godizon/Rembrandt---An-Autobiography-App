@@ -7,6 +7,8 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import com.example.domain.LocalJournalSummarizer
+import com.example.domain.PetrichorIntelligence
+import com.example.domain.RecurringPaymentDetector
 import java.util.UUID
 
 class RembrandtRepository(
@@ -18,6 +20,108 @@ class RembrandtRepository(
         RembrandtPreferences(context.applicationContext)
     )
 
+    fun observeKnowledgeNodes(): Flow<List<KnowledgeNodeEntity>> = db.knowledgeGraphDao().observeNodes()
+    fun observeKnowledgeEdges(): Flow<List<KnowledgeEdgeEntity>> = db.knowledgeGraphDao().observeEdges()
+    fun observePetrichorEvents(): Flow<List<PetrichorEventEntity>> = db.petrichorEventDao().observeEvents()
+    fun observeRecurringPayments(): Flow<List<RecurringPaymentEntity>> = db.recurringPaymentDao().observeAll()
+
+    suspend fun savePetrichorEvent(event: PetrichorEventEntity) = withContext(Dispatchers.IO) {
+        db.petrichorEventDao().upsert(event)
+    }
+
+    suspend fun updatePetrichorEventStatus(id: String, status: String) = withContext(Dispatchers.IO) {
+        db.petrichorEventDao().updateStatus(id, status)
+    }
+
+    suspend fun confirmRecurringPayment(id: String, confirmed: Boolean) = withContext(Dispatchers.IO) {
+        db.recurringPaymentDao().setConfirmed(id, confirmed)
+    }
+
+    suspend fun refreshRecurringPayments() = withContext(Dispatchers.IO) {
+        RecurringPaymentDetector.detect(db.smsDao().getAllSms()).forEach { detected ->
+            val existing = db.recurringPaymentDao().findByPayee(detected.normalizedPayee)
+            db.recurringPaymentDao().upsert(
+                detected.copy(
+                    id = existing?.id ?: detected.id,
+                    isConfirmed = existing?.isConfirmed ?: false
+                )
+            )
+        }
+    }
+
+    suspend fun refreshPetrichorInsights() = withContext(Dispatchers.IO) {
+        val since = System.currentTimeMillis() - 180L * 86_400_000L
+        val notifications = db.notificationDao().getRecentNotifications(since)
+        notifications.forEach { signal ->
+            val candidate = com.example.domain.ProactiveMessageDetector.detect(signal.contentText, signal.timestamp)
+                ?: return@forEach
+            val existing = db.petrichorEventDao().findBySourceId(signal.id)
+            if (existing == null) {
+                db.petrichorEventDao().upsert(
+                    PetrichorEventEntity(
+                        title = candidate.eventTitle,
+                        details = candidate.messageText,
+                        startAt = candidate.reminderAtMillis,
+                        sourceApp = signal.appLabel,
+                        sourceId = signal.id,
+                        status = "SUGGESTED",
+                        confidence = 0.55f
+                    )
+                )
+            }
+        }
+
+    }
+
+    suspend fun rebuildKnowledgeGraph() = withContext(Dispatchers.IO) {
+        val graph = db.knowledgeGraphDao()
+        val people = db.knownPersonDao().getAllPeople()
+        val memories = db.memoryDao().getAllMemories()
+        val places = db.placeTaskDao().getAllPlaceTasks()
+        val signals = db.notificationDao().getCapturedSignalsSince(System.currentTimeMillis() - 90L * 86_400_000L)
+        people.forEach { person ->
+            val nodeId = "person:" + person.displayName.trim().lowercase()
+            graph.upsertNode(KnowledgeNodeEntity(id = nodeId, kind = "PERSON", name = person.displayName, normalizedName = person.displayName.trim().lowercase(), description = person.relationshipOrNote, sourceId = person.id))
+        }
+        places.forEach { place ->
+            val nodeId = "place:" + place.placeName.trim().lowercase()
+            graph.upsertNode(KnowledgeNodeEntity(id = nodeId, kind = "PLACE", name = place.placeName, normalizedName = place.placeName.trim().lowercase(), description = place.title, sourceId = place.id))
+        }
+        memories.forEach { memory ->
+            val nodeId = "memory:" + memory.id
+            graph.upsertNode(KnowledgeNodeEntity(id = nodeId, kind = "MEMORY", name = memory.title.ifBlank { "Memory" }, normalizedName = "memory:" + memory.id, description = memory.body.take(500), sourceId = memory.id))
+            people.filter { person ->
+                val text = (memory.title + " " + memory.body).lowercase()
+                (listOf(person.displayName) + person.nicknameList()).any { it.isNotBlank() && text.contains(it.lowercase()) }
+            }.forEach { person ->
+                graph.upsertEdge(KnowledgeEdgeEntity(id = "person:${person.displayName.lowercase()}|memory:${memory.id}", fromNodeId = "person:" + person.displayName.trim().lowercase(), toNodeId = nodeId, relation = "MENTIONED_IN", evidence = "Name match in saved memory", confidence = 0.75f))
+            }
+            places.filter { it.placeName.isNotBlank() && (memory.placeName.equals(it.placeName, true) || memory.body.contains(it.placeName, true)) }.forEach { place ->
+                graph.upsertEdge(KnowledgeEdgeEntity(id = "place:${place.placeName.lowercase()}|memory:${memory.id}", fromNodeId = "place:" + place.placeName.trim().lowercase(), toNodeId = nodeId, relation = "ASSOCIATED_WITH", evidence = "Place match in saved memory", confidence = 0.8f))
+            }
+        }
+        signals.forEach { signal ->
+            val signalId = "signal:" + signal.id
+            graph.upsertNode(KnowledgeNodeEntity(id = signalId, kind = "CONVERSATION", name = signal.senderOrTitle.ifBlank { signal.appLabel }, normalizedName = signalId, description = signal.contentText.take(500), sourceId = signal.id))
+            val searchable = (signal.senderOrTitle + " " + signal.contentText).lowercase()
+            people.filter { person ->
+                person.displayName.isNotBlank() && (signal.senderOrTitle.contains(person.displayName, true) || searchable.contains(person.displayName.lowercase()) || person.nicknameList().any { it.isNotBlank() && searchable.contains(it.lowercase()) })
+            }.forEach { person ->
+                graph.upsertEdge(KnowledgeEdgeEntity(id = "person:" + person.id + "|signal:" + signal.id, fromNodeId = "person:" + person.displayName.trim().lowercase(), toNodeId = signalId, relation = "PARTICIPATED_IN", evidence = "Sender or message text matched known person", confidence = 0.75f))
+            }
+        }
+        db.petrichorEventDao().getAllEvents().forEach { event ->
+            val eventNode = "event:" + event.id
+            graph.upsertNode(KnowledgeNodeEntity(id = eventNode, kind = "EVENT", name = event.title, normalizedName = eventNode, description = event.details.take(500), sourceId = event.sourceId, confidence = event.confidence))
+            people.filter { person -> person.displayName.isNotBlank() && (event.title + " " + event.details).contains(person.displayName, ignoreCase = true) }.forEach { person ->
+                graph.upsertEdge(KnowledgeEdgeEntity(id = "person-event:" + person.id + ":" + event.id, fromNodeId = "person:" + person.displayName.trim().lowercase(), toNodeId = eventNode, relation = "MENTIONED_IN_EVENT", evidence = "Name match in event source text", confidence = 0.7f))
+            }
+        }
+        db.recurringPaymentDao().getAll().forEach { payment ->
+            val paymentNode = "payment:" + payment.id
+            graph.upsertNode(KnowledgeNodeEntity(id = paymentNode, kind = "RECURRING_PAYMENT", name = payment.payee, normalizedName = paymentNode, description = payment.cadence + " · ₹" + payment.typicalAmount + " · " + payment.occurrenceCount + " transaction matches", sourceId = payment.id, confidence = payment.confidence))
+        }
+    }
     val settingsFlow: Flow<RembrandtSettings> = prefs.settingsFlow
 
     fun observeMemoriesForDay(dayKey: String): Flow<List<MemoryEntryEntity>> =
@@ -57,8 +161,56 @@ class RembrandtRepository(
         if (records.isNotEmpty()) {
             // Preserve user-marked promo/spam categories & imported flags across rescans
             db.smsDao().insertAllIgnoreExisting(records)
+            refreshRecurringPaymentCandidates()
         }
     }
+
+    suspend fun refreshRecurringPaymentCandidates() = withContext(Dispatchers.IO) {
+        val candidates = PetrichorIntelligence.recurringCandidates(db.smsDao().getAllSms())
+        candidates.forEach { candidate ->
+            db.recurringPaymentDao().upsert(
+                RecurringPaymentEntity(
+                    id = "recurring:${candidate.normalizedPayee}",
+                    payee = candidate.payee,
+                    normalizedPayee = candidate.normalizedPayee,
+                    typicalAmount = candidate.amount,
+                    cadence = candidate.cadence,
+                    occurrenceCount = candidate.count,
+                    lastPaidAt = candidate.lastPaidAt,
+                    nextExpectedAt = candidate.nextExpectedAt,
+                    confidence = candidate.confidence,
+                    isConfirmed = false
+                )
+            )
+        }
+    }
+
+    data class WeeklyFinancialReport(
+        val from: Long,
+        val until: Long,
+        val totalDebits: Double,
+        val totalCredits: Double,
+        val byPayee: List<Pair<String, Double>>,
+        val transactionCount: Int
+    )
+
+    suspend fun buildWeeklyFinancialReport(now: Long = System.currentTimeMillis()): WeeklyFinancialReport =
+        withContext(Dispatchers.IO) {
+            val from = now - 7L * 86_400_000L
+            val rows = db.smsDao().getAllSms().filter { it.timestamp in from..now && it.category == SmsCategory.TRANSACTION.name }
+            val debits = rows.filter { it.direction == TransactionDirection.DEBIT.name }
+            val credits = rows.filter { it.direction == TransactionDirection.CREDIT.name }
+            WeeklyFinancialReport(
+                from = from,
+                until = now,
+                totalDebits = debits.sumOf { it.amount ?: 0.0 },
+                totalCredits = credits.sumOf { it.amount ?: 0.0 },
+                byPayee = debits.groupBy { it.merchant?.ifBlank { null } ?: "Uncategorised" }
+                    .mapValues { (_, items) -> items.sumOf { it.amount ?: 0.0 } }
+                    .toList().sortedByDescending { it.second }.take(10),
+                transactionCount = rows.size
+            )
+        }
 
     suspend fun markSmsImported(id: String) = withContext(Dispatchers.IO) {
         db.smsDao().markImported(id)
@@ -202,6 +354,29 @@ class RembrandtRepository(
     suspend fun insertCapturedNotification(notification: CapturedNotificationEntity) =
         withContext(Dispatchers.IO) {
             db.notificationDao().insertNotification(notification)
+            val candidate = PetrichorIntelligence.eventCandidate(notification)
+            if (candidate != null) {
+                val eventId = "signal-event:${notification.id}"
+                db.petrichorEventDao().upsert(
+                    PetrichorEventEntity(
+                        id = eventId,
+                        title = candidate.title,
+                        details = candidate.details,
+                        startAt = candidate.startAt,
+                        sourceApp = notification.appLabel,
+                        sourceId = notification.id,
+                        status = "SUGGESTED",
+                        confidence = candidate.confidence
+                    )
+                )
+                db.knowledgeGraphDao().upsertNode(
+                    KnowledgeNodeEntity(
+                        id = "event:$eventId", kind = "EVENT", name = candidate.title,
+                        normalizedName = "event:$eventId", description = candidate.details.take(500),
+                        sourceId = eventId, confidence = candidate.confidence
+                    )
+                )
+            }
         }
 
     suspend fun getLatestActiveByKey(notifKey: String): CapturedNotificationEntity? =

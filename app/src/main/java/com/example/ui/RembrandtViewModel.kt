@@ -242,6 +242,39 @@ class RembrandtViewModel @JvmOverloads constructor(
         repository.observeAllExpenses()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    val knowledgeNodes: StateFlow<List<com.example.data.local.KnowledgeNodeEntity>> =
+        repository.observeKnowledgeNodes().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val knowledgeEdges: StateFlow<List<com.example.data.local.KnowledgeEdgeEntity>> =
+        repository.observeKnowledgeEdges().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val petrichorEvents: StateFlow<List<com.example.data.local.PetrichorEventEntity>> =
+        repository.observePetrichorEvents().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val recurringPayments: StateFlow<List<com.example.data.local.RecurringPaymentEntity>> =
+        repository.observeRecurringPayments().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun rebuildPetrichorKnowledgeGraph() {
+        viewModelScope.launch { repository.rebuildKnowledgeGraph() }
+    }
+    fun refreshRecurringPayments() {
+        viewModelScope.launch { repository.refreshRecurringPaymentCandidates() }
+    }
+
+    fun setPetrichorEventStatus(id: String, status: String) {
+        viewModelScope.launch { repository.updatePetrichorEventStatus(id, status) }
+    }
+
+    fun confirmRecurringPayment(id: String, confirmed: Boolean) {
+        viewModelScope.launch { repository.confirmRecurringPayment(id, confirmed) }
+    }
+
+    fun refreshWeeklyFinancialReport() {
+        viewModelScope.launch {
+            _weeklyFinancialReport.value = repository.buildWeeklyFinancialReport()
+        }
+    }
+
+    private val _weeklyFinancialReport = MutableStateFlow<RembrandtRepository.WeeklyFinancialReport?>(null)
+    val weeklyFinancialReport: StateFlow<RembrandtRepository.WeeklyFinancialReport?> = _weeklyFinancialReport.asStateFlow()
+
     val placeTasks: StateFlow<List<PlaceTaskEntity>> =
         repository.observeAllPlaceTasks()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
@@ -268,9 +301,33 @@ class RembrandtViewModel @JvmOverloads constructor(
         viewModelScope.launch {
             val s = RembrandtPreferences(appContext).currentSettings()
             EveningDigestReceiver.scheduleDaily(appContext, s.eveningDigestHour, s.eveningDigestMinute)
+            com.example.system.WeeklyFinancialReportReceiver.scheduleNext(appContext)
             GeofenceManager.syncGeofences(appContext)
+            repository.refreshPetrichorInsights()
+            repository.rebuildKnowledgeGraph()
+            repository.refreshRecurringPayments()
         }
     }
+
+    fun refreshPetrichorInsights() {
+        viewModelScope.launch {
+            repository.refreshPetrichorInsights()
+            repository.rebuildKnowledgeGraph()
+            repository.refreshRecurringPayments()
+        }
+    }
+
+    fun confirmEvent(event: com.example.data.local.PetrichorEventEntity) {
+        viewModelScope.launch {
+            repository.savePetrichorEvent(event.copy(status = "CONFIRMED", updatedAt = System.currentTimeMillis()))
+        }
+    }
+
+    fun dismissEvent(id: String) {
+        viewModelScope.launch { repository.updatePetrichorEventStatus(id, "DISMISSED") }
+    }
+
+
 
     fun refreshPermissions() {
         val notifGranted = RembrandtNotificationListener.isAccessGranted(appContext)
@@ -1423,7 +1480,38 @@ class RembrandtViewModel @JvmOverloads constructor(
                 callLogs = callLogs,
                 capturedSignals = capturedSignals,
                 dayKey = todayKey
-            )
+            ) + buildString {
+                val terms = query.lowercase().split(Regex("\\W+")).filter { it.length > 2 }.toSet()
+                val relevantNodes = knowledgeNodes.value
+                    .sortedByDescending { node ->
+                        val haystack = (node.name + " " + node.description + " " + node.kind).lowercase()
+                        terms.count { haystack.contains(it) } + if (node.kind == "PERSON") 1 else 0
+                    }.take(18)
+                if (relevantNodes.isNotEmpty()) {
+                    appendLine()
+                    appendLine("PERSISTENT KNOWLEDGE GRAPH (evidence links; not guaranteed facts):")
+                    relevantNodes.forEach { node ->
+                        appendLine("- ${node.kind}: ${node.name} — ${node.description.take(180)}")
+                        knowledgeEdges.value.filter { it.fromNodeId == node.id || it.toNodeId == node.id }
+                            .take(5).forEach { edge ->
+                                appendLine("  relation ${edge.relation}; evidence: ${edge.evidence}; confidence: ${edge.confidence}")
+                            }
+                    }
+                }
+                val eventMatches = petrichorEvents.value.filter { event ->
+                    val haystack = (event.title + " " + event.details).lowercase()
+                    terms.any(haystack::contains)
+                }.take(8)
+                if (eventMatches.isNotEmpty()) {
+                    appendLine("EVENT HISTORY (suggestions require user confirmation):")
+                    eventMatches.forEach { appendLine("- ${it.status}: ${it.title}; ${it.details.take(160)}") }
+                }
+                val paymentMatches = recurringPayments.value.take(8)
+                if (paymentMatches.isNotEmpty()) {
+                    appendLine("RECURRING PAYMENT CANDIDATES (unconfirmed unless marked):")
+                    paymentMatches.forEach { appendLine("- ${it.payee}: ₹${it.typicalAmount}, ${it.cadence}, confirmed=${it.isConfirmed}") }
+                }
+            }
 
             val llmState = localLlm.status.value
             if (llmState.isLoaded) {

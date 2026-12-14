@@ -56,6 +56,9 @@ interface NotificationDao {
     @Query("SELECT * FROM captured_notifications WHERE dayKey = :dayKey ORDER BY timestamp DESC")
     fun observeNotificationsForDay(dayKey: String): Flow<List<CapturedNotificationEntity>>
 
+    @Query("SELECT * FROM captured_notifications WHERE timestamp >= :sinceMillis ORDER BY timestamp DESC")
+    suspend fun getRecentNotifications(sinceMillis: Long): List<CapturedNotificationEntity>
+
     @Query("SELECT * FROM captured_notifications WHERE dayKey = :dayKey ORDER BY timestamp ASC")
     suspend fun getNotificationsForDay(dayKey: String): List<CapturedNotificationEntity>
 
@@ -281,4 +284,77 @@ interface JarvisDao {
 
     @Query("DELETE FROM jarvis_messages")
     suspend fun clearAll()
+}
+
+
+@Dao
+interface KnowledgeGraphDao {
+    @Query("SELECT * FROM knowledge_nodes ORDER BY updatedAt DESC")
+    fun observeNodes(): Flow<List<KnowledgeNodeEntity>>
+
+    @Query("SELECT * FROM knowledge_edges ORDER BY createdAt DESC")
+    fun observeEdges(): Flow<List<KnowledgeEdgeEntity>>
+
+    @Query("SELECT * FROM knowledge_nodes WHERE normalizedName = :normalizedName LIMIT 1")
+    suspend fun findNode(normalizedName: String): KnowledgeNodeEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertNode(node: KnowledgeNodeEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertEdge(edge: KnowledgeEdgeEntity)
+
+    @Query("DELETE FROM knowledge_edges WHERE fromNodeId = :nodeId OR toNodeId = :nodeId")
+    suspend fun deleteEdgesForNode(nodeId: String)
+
+    @Query("DELETE FROM knowledge_nodes WHERE id = :id")
+    suspend fun deleteNode(id: String)
+}
+
+@Dao
+interface PetrichorEventDao {
+    @Query("SELECT * FROM petrichor_events ORDER BY COALESCE(startAt, createdAt) ASC")
+    fun observeEvents(): Flow<List<PetrichorEventEntity>>
+
+    @Query("SELECT * FROM petrichor_events ORDER BY COALESCE(startAt, createdAt) ASC")
+    suspend fun getAllEvents(): List<PetrichorEventEntity>
+
+    @Query("SELECT * FROM petrichor_events WHERE startAt >= :from AND startAt < :until ORDER BY startAt ASC")
+    suspend fun getEventsBetween(from: Long, until: Long): List<PetrichorEventEntity>
+
+    @Query("SELECT * FROM petrichor_events WHERE sourceId = :sourceId LIMIT 1")
+    suspend fun findBySourceId(sourceId: String): PetrichorEventEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(event: PetrichorEventEntity)
+
+    @Query("UPDATE petrichor_events SET status = :status, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun updateStatus(id: String, status: String, updatedAt: Long = System.currentTimeMillis())
+
+    @Query("DELETE FROM petrichor_events WHERE id = :id")
+    suspend fun delete(id: String)
+}
+
+@Dao
+interface RecurringPaymentDao {
+    @Query("SELECT * FROM recurring_payments ORDER BY confidence DESC, payee ASC")
+    fun observeAll(): Flow<List<RecurringPaymentEntity>>
+
+    @Query("SELECT * FROM recurring_payments ORDER BY confidence DESC, payee ASC")
+    suspend fun getAll(): List<RecurringPaymentEntity>
+
+    @Query("SELECT * FROM recurring_payments WHERE normalizedPayee = :key LIMIT 1")
+    suspend fun findByPayee(key: String): RecurringPaymentEntity?
+
+    @Query("SELECT * FROM recurring_payments WHERE normalizedPayee = :normalizedPayee LIMIT 1")
+    suspend fun findByNormalizedPayee(normalizedPayee: String): RecurringPaymentEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(payment: RecurringPaymentEntity)
+
+    @Query("UPDATE recurring_payments SET isConfirmed = :confirmed, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun setConfirmed(id: String, confirmed: Boolean, updatedAt: Long = System.currentTimeMillis())
+
+    @Query("DELETE FROM recurring_payments WHERE id = :id")
+    suspend fun delete(id: String)
 }

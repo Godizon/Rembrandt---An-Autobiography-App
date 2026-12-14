@@ -835,7 +835,19 @@ private fun startLocalEnglishRecognition(
             override fun onRmsChanged(rmsdB: Float) = Unit
             override fun onBufferReceived(buffer: ByteArray?) = Unit
             override fun onEndOfSpeech() { onListening(false); onStatus("Transcribing on this device…") }
-            override fun onError(error: Int) { onListening(false); onStatus("Voice typing stopped (recognition error $error). Try again."); recognizer.destroy() }
+            override fun onError(error: Int) {
+                onListening(false)
+                val message = when (error) {
+                    13 -> "Offline English speech data isn't installed or ready. Download English offline speech recognition in your phone's system speech settings, then retry."
+                    12 -> "This speech service doesn't support English (India). Choose the English (India) language pack in system speech settings."
+                    9 -> "Microphone permission is missing. Allow microphone access and retry."
+                    8 -> "Speech recognition is busy. Wait a moment and retry."
+                    6, 7 -> "I couldn't hear clear speech. Try again in a quieter place."
+                    else -> "Speech recognition failed (error $error). Check the system speech service and retry."
+                }
+                onStatus(message)
+                recognizer.destroy()
+            }
             override fun onResults(results: Bundle?) {
                 onListening(false)
                 val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
@@ -851,8 +863,8 @@ private fun startLocalEnglishRecognition(
         })
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-US")
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "en-US")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "en-IN")
             putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, true)
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)

@@ -103,7 +103,8 @@ object AlertDispatcher {
         val title = "$sender messaged you ${delayMinutes}m ago"
         val subtitle = "$appLabel • ${preview.take(120)}"
 
-        if (mode == DeliveryMode.OVERLAY && Settings.canDrawOverlays(context)) {
+        applyAlertSignals(context, mode)
+        if (mode.overlay) {
             val shown = startOverlay(
                 context = context,
                 kind = KIND_MISSED_REPLY,
@@ -113,10 +114,6 @@ object AlertDispatcher {
                 packageName = packageName
             )
             if (shown) return
-        }
-
-        if (mode == DeliveryMode.ALARM) {
-            playChimeAndVibrate(context)
         }
 
         val openIntent = Intent(context, MainActivity::class.java).apply {
@@ -394,22 +391,26 @@ object AlertDispatcher {
         NotificationManagerCompat.from(context).notify(id, notification)
     }
 
-    private fun playChimeAndVibrate(context: Context) {
-        try {
-            val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-            RingtoneManager.getRingtone(context, uri)?.play()
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val vm = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
-                vm.defaultVibrator.vibrate(
-                    VibrationEffect.createWaveform(longArrayOf(0, 220, 140, 260), -1)
-                )
-            } else {
-                @Suppress("DEPRECATION")
-                val v = context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
-                @Suppress("DEPRECATION")
-                v.vibrate(longArrayOf(0, 220, 140, 260), -1)
+    private fun applyAlertSignals(context: Context, mode: DeliveryMode) {
+        if (mode.sound) {
+            runCatching {
+                val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                    ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                RingtoneManager.getRingtone(context, uri)?.play()
             }
-        } catch (_: Exception) {
+        }
+        if (mode.vibration) {
+            runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    val vm = context.getSystemService(Context.VIBRATOR_MANAGER_SERVICE) as VibratorManager
+                    vm.defaultVibrator.vibrate(VibrationEffect.createWaveform(longArrayOf(0, 220, 140, 260), -1))
+                } else {
+                    @Suppress("DEPRECATION")
+                    val v = context.getSystemService(Context.VIBRATOR_SERVICE) as Vibrator
+                    @Suppress("DEPRECATION")
+                    v.vibrate(longArrayOf(0, 220, 140, 260), -1)
+                }
+            }
         }
     }
 }

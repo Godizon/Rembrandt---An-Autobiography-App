@@ -72,6 +72,7 @@ class BootReceiver : BroadcastReceiver() {
                     settings.eveningDigestHour,
                     settings.eveningDigestMinute
                 )
+                WeeklyFinancialReportReceiver.scheduleNext(context)
                 GeofenceManager.syncGeofences(context)
                 PetrichorReminderScheduler.reschedulePending(context)
 
