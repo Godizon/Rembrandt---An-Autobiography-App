@@ -242,6 +242,41 @@ class RembrandtViewModel @JvmOverloads constructor(
         repository.observeAllExpenses()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    val knowledgeNodes = repository.observeKnowledgeNodes()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val knowledgeEdges = repository.observeKnowledgeEdges()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val petrichorEvents = repository.observePetrichorEvents()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val recurringPayments = repository.observeRecurringPayments()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    private val _weeklyFinancialReport = MutableStateFlow("")
+    val weeklyFinancialReport: StateFlow<String> = _weeklyFinancialReport.asStateFlow()
+
+    fun refreshPetrichorInsights() {
+        viewModelScope.launch {
+            repository.refreshPetrichorInsights()
+            repository.rebuildKnowledgeGraph()
+            _weeklyFinancialReport.value = repository.buildWeeklyFinancialReport()
+        }
+    }
+
+    fun confirmDetectedEvent(id: String) {
+        viewModelScope.launch { repository.updatePetrichorEventStatus(id, "CONFIRMED") }
+    }
+
+    fun dismissDetectedEvent(id: String) {
+        viewModelScope.launch { repository.updatePetrichorEventStatus(id, "DISMISSED") }
+    }
+
+    fun confirmRecurringPayment(id: String, confirmed: Boolean) {
+        viewModelScope.launch { repository.confirmRecurringPayment(id, confirmed) }
+    }
+
+    fun generateWeeklyFinancialReport() {
+        viewModelScope.launch { _weeklyFinancialReport.value = repository.buildWeeklyFinancialReport() }
+    }
+
     val knowledgeNodes: StateFlow<List<com.example.data.local.KnowledgeNodeEntity>> =
         repository.observeKnowledgeNodes().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val knowledgeEdges: StateFlow<List<com.example.data.local.KnowledgeEdgeEntity>> =
