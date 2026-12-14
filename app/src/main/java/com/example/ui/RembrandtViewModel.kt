@@ -302,6 +302,7 @@ class RembrandtViewModel @JvmOverloads constructor(
             val s = RembrandtPreferences(appContext).currentSettings()
             EveningDigestReceiver.scheduleDaily(appContext, s.eveningDigestHour, s.eveningDigestMinute)
             GeofenceManager.syncGeofences(appContext)
+            repository.refreshPetrichorInsights()
             repository.rebuildKnowledgeGraph()
             repository.refreshRecurringPayments()
         }
