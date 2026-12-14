@@ -79,6 +79,31 @@ object PetrichorActionRouter {
         return explicitActionPatterns.any { it.containsMatchIn(text) }
     }
 
+    /**
+     * Handles unambiguous relative reminders without requiring an LLM classification call.
+     * Examples: "remind me to wash laundry in 5 minutes" and
+     * "set up a reminder in 2 hours to call Amma".
+     */
+    fun parseRelativeReminder(rawText: String, nowMillis: Long = System.currentTimeMillis()): PetrichorActionIntent.CreateReminder? {
+        val text = rawText.trim()
+        val duration = Regex(
+            """\\b(?:in|after)\\s+(\\d{1,3})\\s+(minutes?|mins?|hours?|hrs?)\\b""",
+            RegexOption.IGNORE_CASE
+        ).find(text) ?: return null
+        val amount = duration.groupValues[1].toLongOrNull() ?: return null
+        if (amount !in 1..720) return null
+        val unit = duration.groupValues[2].lowercase()
+        val multiplier = if (unit.startsWith("h")) 60L * 60_000L else 60_000L
+        val title = text
+            .replace(duration.value, " ")
+            .replace(Regex("""(?i)\\b(?:please|can you|could you|would you|set up|create|make|a|the|reminder|alarm|to|remind me)\\b"""), " ")
+            .replace(Regex("""\\s+"""), " ")
+            .trim(' ', ',', '.', ':', '-')
+            .ifBlank { "Reminder" }
+            .take(100)
+        return PetrichorActionIntent.CreateReminder(title, nowMillis + amount * multiplier)
+    }
+
     fun parse(rawText: String): PetrichorActionIntent? {
         val input = rawText.trim()
         if (input.isBlank()) return null
