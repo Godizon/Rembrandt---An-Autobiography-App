@@ -83,6 +83,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import kotlinx.coroutines.delay
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -144,6 +145,13 @@ fun PetrichorScreen(
         else speechStatus = "Microphone permission is required for voice typing."
     }
     val listState = rememberLazyListState()
+
+    // Voice status is transient feedback, not a permanent line in the composer.
+    LaunchedEffect(speechStatus) {
+        val status = speechStatus ?: return@LaunchedEffect
+        delay(if (status.contains("ready", ignoreCase = true)) 2_000L else 5_000L)
+        if (speechStatus == status) speechStatus = null
+    }
 
     val tts = remember {
         var engine: TextToSpeech? = null
@@ -852,7 +860,7 @@ private fun startLocalEnglishRecognition(
             override fun onResults(results: Bundle?) {
                 onListening(false)
                 val text = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)?.firstOrNull()
-                if (!text.isNullOrBlank()) { onText(text); onStatus("English transcription ready. Review it before sending.") }
+                if (!text.isNullOrBlank()) { onText(text); onStatus("English (India) transcription ready.") }
                 else onStatus("No speech was recognised. Try again.")
                 recognizer.destroy()
             }
