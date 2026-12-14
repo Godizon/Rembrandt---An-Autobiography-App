@@ -18,6 +18,60 @@ class RembrandtRepository(
         RembrandtPreferences(context.applicationContext)
     )
 
+    fun observeKnowledgeNodes(): Flow<List<KnowledgeNodeEntity>> = db.knowledgeGraphDao().observeNodes()
+    fun observeKnowledgeEdges(): Flow<List<KnowledgeEdgeEntity>> = db.knowledgeGraphDao().observeEdges()
+    fun observePetrichorEvents(): Flow<List<PetrichorEventEntity>> = db.petrichorEventDao().observeEvents()
+    fun observeRecurringPayments(): Flow<List<RecurringPaymentEntity>> = db.recurringPaymentDao().observeAll()
+
+    suspend fun savePetrichorEvent(event: PetrichorEventEntity) = withContext(Dispatchers.IO) {
+        db.petrichorEventDao().upsert(event)
+    }
+
+    suspend fun updatePetrichorEventStatus(id: String, status: String) = withContext(Dispatchers.IO) {
+        db.petrichorEventDao().updateStatus(id, status)
+    }
+
+    suspend fun confirmRecurringPayment(id: String, confirmed: Boolean) = withContext(Dispatchers.IO) {
+        db.recurringPaymentDao().setConfirmed(id, confirmed)
+    }
+
+    suspend fun rebuildKnowledgeGraph() = withContext(Dispatchers.IO) {
+        val graph = db.knowledgeGraphDao()
+        val people = db.knownPersonDao().getAllPeople()
+        val memories = db.memoryDao().getAllMemories()
+        val places = db.placeTaskDao().getAllPlaceTasks()
+        val signals = db.notificationDao().getRecentNotifications(System.currentTimeMillis() - 90L * 86_400_000L)
+        people.forEach { person ->
+            val nodeId = "person:" + person.displayName.trim().lowercase()
+            graph.upsertNode(KnowledgeNodeEntity(id = nodeId, kind = "PERSON", name = person.displayName, normalizedName = person.displayName.trim().lowercase(), description = person.relationshipOrNote, sourceId = person.id))
+        }
+        places.forEach { place ->
+            val nodeId = "place:" + place.placeName.trim().lowercase()
+            graph.upsertNode(KnowledgeNodeEntity(id = nodeId, kind = "PLACE", name = place.placeName, normalizedName = place.placeName.trim().lowercase(), description = place.title, sourceId = place.id))
+        }
+        memories.forEach { memory ->
+            val nodeId = "memory:" + memory.id
+            graph.upsertNode(KnowledgeNodeEntity(id = nodeId, kind = "MEMORY", name = memory.title.ifBlank { "Memory" }, normalizedName = "memory:" + memory.id, description = memory.body.take(500), sourceId = memory.id))
+            people.filter { person ->
+                val text = (memory.title + " " + memory.body).lowercase()
+                (listOf(person.displayName) + person.nicknameList()).any { it.isNotBlank() && text.contains(it.lowercase()) }
+            }.forEach { person ->
+                graph.upsertEdge(KnowledgeEdgeEntity(id = "person:${person.displayName.lowercase()}|memory:${memory.id}", fromNodeId = "person:" + person.displayName.trim().lowercase(), toNodeId = nodeId, relation = "MENTIONED_IN", evidence = "Name match in saved memory", confidence = 0.75f))
+            }
+            places.filter { it.placeName.isNotBlank() && (memory.placeName.equals(it.placeName, true) || memory.body.contains(it.placeName, true)) }.forEach { place ->
+                graph.upsertEdge(KnowledgeEdgeEntity(id = "place:${place.placeName.lowercase()}|memory:${memory.id}", fromNodeId = "place:" + place.placeName.trim().lowercase(), toNodeId = nodeId, relation = "ASSOCIATED_WITH", evidence = "Place match in saved memory", confidence = 0.8f))
+            }
+        }
+        signals.forEach { signal ->
+            val body = (signal.senderOrTitle + " " + signal.contentText).lowercase()
+            people.filter { person -> person.displayName.isNotBlank() && body.contains(person.displayName.lowercase()) }.forEach { person ->
+                val signalId = "signal:" + signal.id
+                graph.upsertNode(KnowledgeNodeEntity(id = signalId, kind = "CONVERSATION", name = signal.senderOrTitle, normalizedName = signalId, description = signal.contentText.take(500), sourceId = signal.id))
+                graph.upsertEdge(KnowledgeEdgeEntity(id = "person:${person.displayName.lowercase()}|$signalId", fromNodeId = "person:" + person.displayName.trim().lowercase(), toNodeId = signalId, relation = "APPEARED_IN", evidence = "Captured notification name match", confidence = 0.65f))
+            }
+        }
+    }
+
     val settingsFlow: Flow<RembrandtSettings> = prefs.settingsFlow
 
     fun observeMemoriesForDay(dayKey: String): Flow<List<MemoryEntryEntity>> =
