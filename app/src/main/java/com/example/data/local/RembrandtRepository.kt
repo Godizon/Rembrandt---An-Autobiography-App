@@ -38,7 +38,6 @@ class RembrandtRepository(
 
     suspend fun refreshRecurringPayments() = withContext(Dispatchers.IO) {
         RecurringPaymentDetector.detect(db.smsDao().getAllSms()).forEach { detected ->
-            val old = db.recurringPaymentDao().observeAll()
             db.recurringPaymentDao().upsert(detected)
         }
     }
