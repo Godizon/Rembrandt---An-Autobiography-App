@@ -13,7 +13,7 @@ object RecurringPaymentDetector {
             .mapNotNull { (key, rows) ->
                 if (key.isBlank()) return@mapNotNull null
                 val ordered = rows.sortedBy { it.timestamp }
-                if (ordered.size < 2) return@mapNotNull null
+                if (ordered.size < 3) return@mapNotNull null
                 val recent = ordered.takeLast(6)
                 val gaps = recent.zipWithNext { a, b -> b.timestamp - a.timestamp }
                 val averageGap = gaps.average().toLong()
@@ -25,7 +25,7 @@ object RecurringPaymentDetector {
                     else -> return@mapNotNull null
                 }
                 val amounts = recent.mapNotNull { it.amount }
-                if (amounts.size < 2) return@mapNotNull null
+                if (amounts.size < 3) return@mapNotNull null
                 val mean = amounts.average()
                 val deviation = amounts.map { abs(it - mean) / mean }.average()
                 if (deviation > 0.18) return@mapNotNull null
