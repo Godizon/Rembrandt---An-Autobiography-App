@@ -32,13 +32,13 @@ object PetrichorMemoryContext {
 
     val presets: List<LocalModelPreset> = listOf(
         LocalModelPreset(
-            id = "qwen3_1_7b_int4",
-            name = "Qwen3 1.7B (INT4)",
-            fileName = "Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm",
-            downloadUrl = "https://huggingface.co/litert-community/Qwen3-1.7B/resolve/main/Qwen3-1.7B_dynamic_wi4b32_afp32.litertlm",
-            sizeLabel = "~977 MB",
-            minimumBytes = 850L * 1024L * 1024L,
-            summary = "Recommended for 8 GB phones: balanced local chat and instruction following in a compact LiteRT-LM INT4 build. Uses the existing runtime; start with GPU + CPU fallback."
+            id = "qwen3_5_4b_mixed_int4",
+            name = "Qwen3.5 4B (Mixed INT4)",
+            fileName = "Qwen3.5-4B_mixed_int4.litertlm",
+            downloadUrl = "https://huggingface.co/litert-community/Qwen3.5-4B/resolve/main/Qwen3.5-4B_mixed_int4.litertlm",
+            sizeLabel = "~2.75 GB",
+            minimumBytes = 2_500L * 1024L * 1024L,
+            summary = "Primary Petrichor model: stronger reasoning and instruction following in a LiteRT-LM INT4 artifact. On 8 GB RAM this is memory-intensive; use GPU + CPU fallback and keep Qwen3 0.6B as the low-memory fallback."
         ),
         LocalModelPreset(
             id = "qwen3_0_6b",
