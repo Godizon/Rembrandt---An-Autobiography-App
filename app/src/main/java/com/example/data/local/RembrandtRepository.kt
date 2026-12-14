@@ -70,15 +70,7 @@ class RembrandtRepository(
                 )
             }
         }
-        val payments = com.example.domain.PetrichorFinanceAnalyzer.detectRecurringPayments(
-            db.smsDao().getAllSms()
-        )
-        payments.forEach { payment ->
-            val old = db.recurringPaymentDao().findByNormalizedPayee(payment.normalizedPayee)
-            db.recurringPaymentDao().upsert(
-                if (old?.isConfirmed == true) payment.copy(id = old.id, isConfirmed = true) else payment.copy(id = old?.id ?: payment.id)
-            )
-        }
+
     }
 
     suspend fun rebuildKnowledgeGraph() = withContext(Dispatchers.IO) {
