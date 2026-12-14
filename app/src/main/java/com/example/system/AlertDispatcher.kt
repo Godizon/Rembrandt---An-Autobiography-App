@@ -338,7 +338,7 @@ object AlertDispatcher {
             .setSmallIcon(R.drawable.ic_launcher_foreground)
             .setContentTitle("Your Morning Petrichor Briefing")
             .setContentText(headline)
-            .setStyle(NotificationCompat.BigTextStyle().bigText("$headline\\n$narrative"))
+            .setStyle(NotificationCompat.BigTextStyle().bigText("$headline\n$narrative"))
             .setAutoCancel(true)
             .setContentIntent(pi)
             .build()
