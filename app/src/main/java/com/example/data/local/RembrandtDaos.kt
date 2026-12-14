@@ -56,6 +56,9 @@ interface NotificationDao {
     @Query("SELECT * FROM captured_notifications WHERE dayKey = :dayKey ORDER BY timestamp DESC")
     fun observeNotificationsForDay(dayKey: String): Flow<List<CapturedNotificationEntity>>
 
+    @Query("SELECT * FROM captured_notifications WHERE timestamp >= :sinceMillis ORDER BY timestamp DESC")
+    suspend fun getRecentNotifications(sinceMillis: Long): List<CapturedNotificationEntity>
+
     @Query("SELECT * FROM captured_notifications WHERE dayKey = :dayKey ORDER BY timestamp ASC")
     suspend fun getNotificationsForDay(dayKey: String): List<CapturedNotificationEntity>
 
@@ -333,6 +336,9 @@ interface PetrichorEventDao {
 interface RecurringPaymentDao {
     @Query("SELECT * FROM recurring_payments ORDER BY confidence DESC, payee ASC")
     fun observeAll(): Flow<List<RecurringPaymentEntity>>
+
+    @Query("SELECT * FROM recurring_payments WHERE normalizedPayee = :normalizedPayee LIMIT 1")
+    suspend fun findByNormalizedPayee(normalizedPayee: String): RecurringPaymentEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(payment: RecurringPaymentEntity)
