@@ -570,8 +570,7 @@ class RembrandtViewModel @JvmOverloads constructor(
         contactName: String,
         appFilter: AppFilter,
         delayMinutes: Int,
-        deliveryMode: DeliveryMode,
-        triggerOnExit: Boolean
+        deliveryMode: DeliveryMode
     ) {
         if (contactName.isBlank()) return
         viewModelScope.launch {
@@ -779,7 +778,8 @@ class RembrandtViewModel @JvmOverloads constructor(
         latitude: Double,
         longitude: Double,
         radiusMeters: Float,
-        deliveryMode: DeliveryMode
+        deliveryMode: DeliveryMode,
+        triggerOnExit: Boolean
     ) {
         if (placeName.isBlank() || title.isBlank()) return
         viewModelScope.launch {
