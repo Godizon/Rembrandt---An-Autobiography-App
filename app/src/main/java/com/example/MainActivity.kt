@@ -157,6 +157,14 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = backStackEntry?.destination?.route ?: RembrandtRoute.TIMELINE.route
 
+    LaunchedEffect(currentRoute) {
+        if (currentRoute == RembrandtRoute.COMMAND.route) {
+            viewModel.rebuildPetrichorKnowledgeGraph()
+            viewModel.refreshRecurringPayments()
+            viewModel.refreshWeeklyFinancialReport()
+        }
+    }
+
     LaunchedEffect(openPetrichorFromAssistant) {
         if (openPetrichorFromAssistant && currentRoute != ROUTE_PETRICHOR) {
             navController.navigate(ROUTE_PETRICHOR) { launchSingleTop = true }
