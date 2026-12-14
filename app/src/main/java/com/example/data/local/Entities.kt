@@ -20,10 +20,21 @@ enum class MemoryType {
     EMAIL_LOG
 }
 
-enum class DeliveryMode(val label: String) {
-    OVERLAY("Floating Overlay"),
-    HEADS_UP("Heads-Up Alert"),
-    ALARM("Alarm & Chime")
+enum class DeliveryMode(
+    val label: String,
+    val overlay: Boolean,
+    val sound: Boolean,
+    val vibration: Boolean
+) {
+    OVERLAY("Overlay", true, false, false),
+    HEADS_UP("Notification", false, false, false),
+    ALARM("Alarm sound + vibration", false, true, true),
+    VIBRATION("Vibration only", false, false, true),
+    SOUND("Sound only", false, true, false),
+    OVERLAY_VIBRATION("Overlay + vibration", true, false, true),
+    OVERLAY_SOUND("Overlay + sound", true, true, false),
+    OVERLAY_ALL("Overlay + sound + vibration", true, true, true),
+    ALL("Notification + sound + vibration", false, true, true)
 }
 
 enum class NotificationCategory {
