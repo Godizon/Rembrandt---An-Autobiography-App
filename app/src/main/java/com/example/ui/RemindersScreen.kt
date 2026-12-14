@@ -19,20 +19,27 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.system.ScheduledPetrichorReminder
+import com.example.system.PetrichorReminderScheduler
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
 @Composable
-fun RemindersScreen(
-    reminders: List<ScheduledPetrichorReminder>,
-    onCancel: (String) -> Unit,
-    modifier: Modifier = Modifier
-) {
+fun RemindersScreen(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val reminders = remember { mutableStateListOf<ScheduledPetrichorReminder>() }
+    LaunchedEffect(Unit) {
+        reminders.clear()
+        reminders.addAll(PetrichorReminderScheduler.getPending(context))
+    }
     Column(modifier.fillMaxSize().padding(20.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
         Text("Reminders & Alarms", style = MaterialTheme.typography.headlineMedium)
         Text("Scheduled locally by Petrichor. Reminders remain scheduled when the chat is closed.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -53,7 +60,7 @@ fun RemindersScreen(
                                 Text(reminder.title, style = MaterialTheme.typography.titleMedium)
                                 Text(SimpleDateFormat("EEE, d MMM yyyy · h:mm a", Locale.getDefault()).format(Date(reminder.triggerAtMillis)), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                            IconButton(onClick = { onCancel(reminder.id) }) {
+                            IconButton(onClick = { PetrichorReminderScheduler.cancel(context, reminder.id); reminders.remove(reminder) }) {
                                 Icon(Icons.Rounded.Delete, contentDescription = "Cancel reminder")
                             }
                         }
