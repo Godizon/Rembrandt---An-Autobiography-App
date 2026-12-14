@@ -108,8 +108,18 @@ class RembrandtRepository(
                 graph.upsertEdge(KnowledgeEdgeEntity(id = "person:${person.displayName.lowercase()}|$signalId", fromNodeId = "person:" + person.displayName.trim().lowercase(), toNodeId = signalId, relation = "APPEARED_IN", evidence = "Captured notification name match", confidence = 0.65f))
             }
         }
+        db.petrichorEventDao().getAllEvents().forEach { event ->
+            val eventNode = "event:" + event.id
+            graph.upsertNode(KnowledgeNodeEntity(id = eventNode, kind = "EVENT", name = event.title, normalizedName = eventNode, description = event.details.take(500), sourceId = event.sourceId, confidence = event.confidence))
+            people.filter { person -> person.displayName.isNotBlank() && (event.title + " " + event.details).contains(person.displayName, ignoreCase = true) }.forEach { person ->
+                graph.upsertEdge(KnowledgeEdgeEntity(id = "person-event:" + person.id + ":" + event.id, fromNodeId = "person:" + person.displayName.trim().lowercase(), toNodeId = eventNode, relation = "MENTIONED_IN_EVENT", evidence = "Name match in event source text", confidence = 0.7f))
+            }
+        }
+        db.recurringPaymentDao().getAll().forEach { payment ->
+            val paymentNode = "payment:" + payment.id
+            graph.upsertNode(KnowledgeNodeEntity(id = paymentNode, kind = "RECURRING_PAYMENT", name = payment.payee, normalizedName = paymentNode, description = payment.cadence + " · ₹" + payment.typicalAmount + " · " + payment.occurrenceCount + " transaction matches", sourceId = payment.id, confidence = payment.confidence))
+        }
     }
-
     val settingsFlow: Flow<RembrandtSettings> = prefs.settingsFlow
 
     fun observeMemoriesForDay(dayKey: String): Flow<List<MemoryEntryEntity>> =
