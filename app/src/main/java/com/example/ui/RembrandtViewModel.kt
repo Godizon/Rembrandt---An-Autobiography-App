@@ -1479,7 +1479,38 @@ class RembrandtViewModel @JvmOverloads constructor(
                 callLogs = callLogs,
                 capturedSignals = capturedSignals,
                 dayKey = todayKey
-            )
+            ) + buildString {
+                val terms = query.lowercase().split(Regex("\\W+")).filter { it.length > 2 }.toSet()
+                val relevantNodes = knowledgeNodes.value
+                    .sortedByDescending { node ->
+                        val haystack = (node.name + " " + node.description + " " + node.kind).lowercase()
+                        terms.count { haystack.contains(it) } + if (node.kind == "PERSON") 1 else 0
+                    }.take(18)
+                if (relevantNodes.isNotEmpty()) {
+                    appendLine()
+                    appendLine("PERSISTENT KNOWLEDGE GRAPH (evidence links; not guaranteed facts):")
+                    relevantNodes.forEach { node ->
+                        appendLine("- ${node.kind}: ${node.name} — ${node.description.take(180)}")
+                        knowledgeEdges.value.filter { it.fromNodeId == node.id || it.toNodeId == node.id }
+                            .take(5).forEach { edge ->
+                                appendLine("  relation ${edge.relation}; evidence: ${edge.evidence}; confidence: ${edge.confidence}")
+                            }
+                    }
+                }
+                val eventMatches = petrichorEvents.value.filter { event ->
+                    val haystack = (event.title + " " + event.details).lowercase()
+                    terms.any(haystack::contains)
+                }.take(8)
+                if (eventMatches.isNotEmpty()) {
+                    appendLine("EVENT HISTORY (suggestions require user confirmation):")
+                    eventMatches.forEach { appendLine("- ${it.status}: ${it.title}; ${it.details.take(160)}") }
+                }
+                val paymentMatches = recurringPayments.value.take(8)
+                if (paymentMatches.isNotEmpty()) {
+                    appendLine("RECURRING PAYMENT CANDIDATES (unconfirmed unless marked):")
+                    paymentMatches.forEach { appendLine("- ${it.payee}: ₹${it.typicalAmount}, ${it.cadence}, confirmed=${it.isConfirmed}") }
+                }
+            }
 
             val llmState = localLlm.status.value
             if (llmState.isLoaded) {
