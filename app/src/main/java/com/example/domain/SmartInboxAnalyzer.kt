@@ -12,15 +12,15 @@ import java.util.Locale
  */
 object SmartInboxAnalyzer {
     private val commitmentPattern = Regex(
-        """\\b(?:i(?:'|’)ll|i will|we(?:'|’)ll|we will|will)\\s+(?:send|share|email|call|contact|check|confirm|finish|complete|prepare|submit|get back|update|forward|安排)\\b[^.!?]{0,100}""",
+        """\b(?:i(?:'|’)ll|i will|we(?:'|’)ll|we will|will)\s+(?:send|share|email|call|contact|check|confirm|finish|complete|prepare|submit|get back|update|forward)\b[^.!?]{0,100}""",
         RegexOption.IGNORE_CASE
     )
     private val requestPattern = Regex(
-        """\\b(?:can you|could you|please|kindly|need you to|please send|please share|let me know|confirm|review|submit|complete|安排)\\b""",
+        """\b(?:can you|could you|please|kindly|need you to|please send|please share|let me know|confirm|review|submit|complete)\b""",
         RegexOption.IGNORE_CASE
     )
     private val urgentPattern = Regex(
-        """\\b(?:urgent|asap|today|tonight|deadline|due|by tomorrow|immediately|important)\\b""",
+        """\b(?:urgent|asap|today|tonight|deadline|due|by tomorrow|immediately|important)\b""",
         RegexOption.IGNORE_CASE
     )
 
@@ -30,7 +30,7 @@ object SmartInboxAnalyzer {
         val dueAt = parseDueDate(text, message.timestamp)
         val isRequest = requestPattern.containsMatchIn(text)
         val isQuestion = text.contains("?") || Regex(
-            """\\b(?:what|when|where|why|how|which|who)\\b""",
+            """\b(?:what|when|where|why|how|which|who)\b""",
             RegexOption.IGNORE_CASE
         ).containsMatchIn(text)
         val category = when {
@@ -65,9 +65,9 @@ object SmartInboxAnalyzer {
     }
 
     private fun parseDueDate(text: String, referenceTime: Long): Long? {
-        val hasTomorrow = Regex("""\\btomorrow\\b""", RegexOption.IGNORE_CASE).containsMatchIn(text)
-        val hasToday = Regex("""\\btoday|tonight\\b""", RegexOption.IGNORE_CASE).containsMatchIn(text)
-        val time = Regex("""\\b(\\d{1,2})(?::(\\d{2}))?\\s*(am|pm)\\b""", RegexOption.IGNORE_CASE).find(text)
+        val hasTomorrow = Regex("""\btomorrow\b""", RegexOption.IGNORE_CASE).containsMatchIn(text)
+        val hasToday = Regex("""\btoday|tonight\b""", RegexOption.IGNORE_CASE).containsMatchIn(text)
+        val time = Regex("""\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b""", RegexOption.IGNORE_CASE).find(text)
             ?: return null
         var hour = time.groupValues[1].toIntOrNull() ?: return null
         val minute = time.groupValues[2].ifBlank { "0" }.toIntOrNull() ?: return null
