@@ -27,6 +27,7 @@ import com.example.data.local.RecurringPaymentEntity
 import com.example.data.local.KnowledgeNodeEntity
 import com.example.data.local.KnowledgeEdgeEntity
 import com.example.data.local.SmsRecordEntity
+import com.example.data.local.RembrandtRepository
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -48,6 +49,9 @@ fun PetrichorCommandCentreScreen(
     onConfirmEvent: (PetrichorEventEntity) -> Unit,
     onDismissEvent: (String) -> Unit,
     onConfirmRecurring: (String, Boolean) -> Unit,
+    weeklyReport: RembrandtRepository.WeeklyFinancialReport?,
+    onRefreshInsights: () -> Unit,
+    onRefreshWeekly: () -> Unit,
     onAskPetrichor: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -72,7 +76,7 @@ fun PetrichorCommandCentreScreen(
         item {
             Text("Petrichor Command Centre", style = MaterialTheme.typography.headlineMedium)
             Text("Your day, conversations, knowledge, events and money — from locally captured information.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            TextButton(onClick = { onAskPetrichor("Refresh my personal knowledge graph, analyse recent transaction SMS for recurring payments, and review possible events.") }) { Text("Refresh Petrichor insights") }
+            TextButton(onClick = onRefreshInsights) { Text("Refresh Petrichor insights") }
         }
         item {
             SectionHeading("Personal command centre")
@@ -143,12 +147,18 @@ fun PetrichorCommandCentreScreen(
             SectionHeading("Weekly financial report")
             Card {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text("Last 7 days · transaction SMS", style = MaterialTheme.typography.titleMedium)
-                    Text("Debits: ₹${"%.2f".format(Locale.ROOT, weeklyDebits)}")
-                    Text("Credits: ₹${"%.2f".format(Locale.ROOT, weeklyCredits)}")
-                    Text("Transactions: ${weeklyTransactions.size} · expense splits: ${weeklySplits.size}", style = MaterialTheme.typography.bodySmall)
-                    Text("SMS transactions and expense splits are separate sources and may overlap; they are not added together.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    TextButton(onClick = { onAskPetrichor("Prepare a detailed weekly financial report for the last 7 days using transaction SMS and recorded expense splits. Keep the sources separate to avoid double counting.") }) { Text("Generate report with Petrichor") }
+                    TextButton(onClick = onRefreshWeekly) { Text("Generate last 7 days report") }
+                    if (weeklyReport == null) {
+                        Text("Generate a report from captured transaction SMS.")
+                    } else {
+                        Text("Debits: ₹${"%.2f".format(Locale.ROOT, weeklyReport.totalDebits)}")
+                        Text("Credits: ₹${"%.2f".format(Locale.ROOT, weeklyReport.totalCredits)}")
+                        Text("Transactions: ${weeklyReport.transactionCount}")
+                        weeklyReport.byPayee.forEach { (payee, amount) ->
+                            Text("$payee — ₹${"%.2f".format(Locale.ROOT, amount)}", style = MaterialTheme.typography.bodySmall)
+                        }
+                    }
+                    Text("Based on captured transaction SMS only. Missing SMS, cash and card transactions will not appear; this is not a bank statement.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
