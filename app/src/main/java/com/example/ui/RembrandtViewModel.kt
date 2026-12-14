@@ -318,6 +318,7 @@ class RembrandtViewModel @JvmOverloads constructor(
 
     fun refreshPetrichorInsights() {
         viewModelScope.launch {
+            repository.refreshPetrichorInsights()
             repository.rebuildKnowledgeGraph()
             repository.refreshRecurringPayments()
         }
