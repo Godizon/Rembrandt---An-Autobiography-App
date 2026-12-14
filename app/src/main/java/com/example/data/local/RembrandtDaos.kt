@@ -316,6 +316,9 @@ interface PetrichorEventDao {
     @Query("SELECT * FROM petrichor_events WHERE startAt >= :from AND startAt < :until ORDER BY startAt ASC")
     suspend fun getEventsBetween(from: Long, until: Long): List<PetrichorEventEntity>
 
+    @Query("SELECT * FROM petrichor_events WHERE sourceId = :sourceId LIMIT 1")
+    suspend fun findBySourceId(sourceId: String): PetrichorEventEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(event: PetrichorEventEntity)
 
