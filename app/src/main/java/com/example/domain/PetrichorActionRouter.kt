@@ -87,7 +87,7 @@ object PetrichorActionRouter {
     fun parseRelativeReminder(rawText: String, nowMillis: Long = System.currentTimeMillis()): PetrichorActionIntent.CreateReminder? {
         val text = rawText.trim()
         val duration = Regex(
-            """\\b(?:in|after)\\s+(\\d{1,3})\\s+(minutes?|mins?|hours?|hrs?)\\b""",
+            """\b(?:in|after)\s+(\d{1,3})\s+(minutes?|mins?|hours?|hrs?)\b""",
             RegexOption.IGNORE_CASE
         ).find(text) ?: return null
         val amount = duration.groupValues[1].toLongOrNull() ?: return null
@@ -96,8 +96,8 @@ object PetrichorActionRouter {
         val multiplier = if (unit.startsWith("h")) 60L * 60_000L else 60_000L
         val title = text
             .replace(duration.value, " ")
-            .replace(Regex("""(?i)\\b(?:please|can you|could you|would you|set up|create|make|a|the|reminder|alarm|to|remind me)\\b"""), " ")
-            .replace(Regex("""\\s+"""), " ")
+            .replace(Regex("""(?i)\b(?:please|can you|could you|would you|set up|create|make|a|the|reminder|alarm|to|remind me)\b"""), " ")
+            .replace(Regex("""\s+"""), " ")
             .trim(' ', ',', '.', ':', '-')
             .ifBlank { "Reminder" }
             .take(100)
