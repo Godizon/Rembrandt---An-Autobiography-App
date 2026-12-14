@@ -250,6 +250,12 @@ class RembrandtViewModel @JvmOverloads constructor(
         repository.observePetrichorEvents().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val recurringPayments: StateFlow<List<com.example.data.local.RecurringPaymentEntity>> =
         repository.observeRecurringPayments().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val smartInbox: StateFlow<List<com.example.data.local.MessageInsightEntity>> =
+        repository.observeSmartInbox().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun updateCommitmentStatus(id: String, status: String) {
+        viewModelScope.launch { repository.updateMessageInsightStatus(id, status) }
+    }
 
     fun rebuildPetrichorKnowledgeGraph() {
         viewModelScope.launch { repository.rebuildKnowledgeGraph() }
@@ -1517,6 +1523,16 @@ class RembrandtViewModel @JvmOverloads constructor(
                 if (paymentMatches.isNotEmpty()) {
                     appendLine("RECURRING PAYMENT CANDIDATES (unconfirmed unless marked):")
                     paymentMatches.forEach { appendLine("- ${it.payee}: ₹${it.typicalAmount}, ${it.cadence}, confirmed=${it.isConfirmed}") }
+                }
+                val commitmentMatches = smartInbox.value
+                    .filter { it.commitmentText != null && it.status == "OPEN" }
+                    .sortedBy { it.dueAt ?: it.sourceTimestamp }
+                    .take(12)
+                if (commitmentMatches.isNotEmpty()) {
+                    appendLine("OPEN CONVERSATION COMMITMENTS (automatically extracted; verify before relying on them):")
+                    commitmentMatches.forEach { item ->
+                        appendLine("- ${item.sender} via ${item.appLabel}: ${item.commitmentText}; dueAt=${item.dueAt ?: "not specified"}; category=${item.category}")
+                    }
                 }
             }
 
