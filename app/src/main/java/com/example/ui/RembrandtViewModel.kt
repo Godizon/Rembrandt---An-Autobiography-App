@@ -242,6 +242,36 @@ class RembrandtViewModel @JvmOverloads constructor(
         repository.observeAllExpenses()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    val knowledgeNodes: StateFlow<List<com.example.data.local.KnowledgeNodeEntity>> =
+        repository.observeKnowledgeNodes().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val knowledgeEdges: StateFlow<List<com.example.data.local.KnowledgeEdgeEntity>> =
+        repository.observeKnowledgeEdges().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val petrichorEvents: StateFlow<List<com.example.data.local.PetrichorEventEntity>> =
+        repository.observePetrichorEvents().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val recurringPayments: StateFlow<List<com.example.data.local.RecurringPaymentEntity>> =
+        repository.observeRecurringPayments().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun rebuildPetrichorKnowledgeGraph() {
+        viewModelScope.launch { repository.rebuildKnowledgeGraph() }
+    }
+
+    fun setPetrichorEventStatus(id: String, status: String) {
+        viewModelScope.launch { repository.updatePetrichorEventStatus(id, status) }
+    }
+
+    fun confirmRecurringPayment(id: String, confirmed: Boolean) {
+        viewModelScope.launch { repository.confirmRecurringPayment(id, confirmed) }
+    }
+
+    fun refreshWeeklyFinancialReport() {
+        viewModelScope.launch {
+            _weeklyFinancialReport.value = repository.buildWeeklyFinancialReport()
+        }
+    }
+
+    private val _weeklyFinancialReport = MutableStateFlow<RembrandtRepository.WeeklyFinancialReport?>(null)
+    val weeklyFinancialReport: StateFlow<RembrandtRepository.WeeklyFinancialReport?> = _weeklyFinancialReport.asStateFlow()
+
     val placeTasks: StateFlow<List<PlaceTaskEntity>> =
         repository.observeAllPlaceTasks()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
