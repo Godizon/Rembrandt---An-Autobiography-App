@@ -166,10 +166,8 @@ class RembrandtNotificationListener : NotificationListenerService() {
 
         val text = when {
             styleEntries.isNotEmpty() -> {
-                val latest = styleEntries.takeLast(3).joinToString("\n") { (sender, msg) ->
-                    if (sender.isNotBlank()) "$sender: $msg" else msg
-                }
-                latest.ifBlank { baseText }
+                val (sender, message) = styleEntries.last()
+                if (sender.isNotBlank()) "$sender: $message" else message
             }
             !bigText.isNullOrBlank() -> bigText
             textLines.isNotEmpty() && (baseText.isBlank() || summaryCountRegex.matches(baseText)) -> {
@@ -200,7 +198,9 @@ class RembrandtNotificationListener : NotificationListenerService() {
 
         persistAndEvaluate(
             statusBar = statusBar,
-            notifKey = statusBar.key.orEmpty(),
+            notifKey = if (styleEntries.isNotEmpty()) {
+                "${statusBar.key.orEmpty()}::message::${text.hashCode()}"
+            } else statusBar.key.orEmpty(),
             pkg = pkg,
             extras = extras,
             parsed = parsed,
