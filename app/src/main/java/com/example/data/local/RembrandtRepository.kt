@@ -123,6 +123,36 @@ class RembrandtRepository(
             val paymentNode = "payment:" + payment.id
             graph.upsertNode(KnowledgeNodeEntity(id = paymentNode, kind = "RECURRING_PAYMENT", name = payment.payee, normalizedName = paymentNode, description = payment.cadence + " · ₹" + payment.typicalAmount + " · " + payment.occurrenceCount + " transaction matches", sourceId = payment.id, confidence = payment.confidence))
         }
+        db.messageInsightDao().getOpenCommitments().forEach { insight ->
+            val commitmentId = "commitment:" + insight.id
+            graph.upsertNode(
+                KnowledgeNodeEntity(
+                    id = commitmentId,
+                    kind = "COMMITMENT",
+                    name = insight.commitmentText ?: "Follow-up with ${insight.sender}",
+                    normalizedName = commitmentId,
+                    description = "${insight.appLabel} · ${insight.sender} · ${insight.status}",
+                    sourceId = insight.sourceNotificationId,
+                    confidence = insight.confidence
+                )
+            )
+            val person = people.firstOrNull { p ->
+                p.displayName.equals(insight.sender, true) ||
+                    p.nicknameList().any { it.equals(insight.sender, true) }
+            }
+            if (person != null) {
+                graph.upsertEdge(
+                    KnowledgeEdgeEntity(
+                        id = "person-commitment:${person.id}:${insight.id}",
+                        fromNodeId = "person:" + person.displayName.trim().lowercase(),
+                        toNodeId = commitmentId,
+                        relation = "OWES_FOLLOW_UP",
+                        evidence = insight.commitmentText.orEmpty(),
+                        confidence = insight.confidence
+                    )
+                )
+            }
+        }
     }
     val settingsFlow: Flow<RembrandtSettings> = prefs.settingsFlow
 
