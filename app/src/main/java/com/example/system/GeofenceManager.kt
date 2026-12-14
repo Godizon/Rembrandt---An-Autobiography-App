@@ -94,7 +94,7 @@ class GeofenceBroadcastReceiver : BroadcastReceiver() {
                     repo.saveMemory(
                         MemoryEntryEntity(
                             type = MemoryType.PLACE_EVENT.name,
-                            title = "Arrived at ${task.placeName}",
+                            title = if (isExit) "Leaving ${task.placeName}" else "Arrived at ${task.placeName}",
                             body = task.title,
                             placeName = task.placeName,
                             latitude = task.latitude,
