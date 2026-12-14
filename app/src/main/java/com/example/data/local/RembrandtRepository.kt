@@ -7,6 +7,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import com.example.domain.LocalJournalSummarizer
+import com.example.domain.PetrichorIntelligence
 import com.example.domain.RecurringPaymentDetector
 import java.util.UUID
 
@@ -178,8 +179,56 @@ class RembrandtRepository(
         if (records.isNotEmpty()) {
             // Preserve user-marked promo/spam categories & imported flags across rescans
             db.smsDao().insertAllIgnoreExisting(records)
+            refreshRecurringPaymentCandidates()
         }
     }
+
+    suspend fun refreshRecurringPaymentCandidates() = withContext(Dispatchers.IO) {
+        val candidates = PetrichorIntelligence.recurringCandidates(db.smsDao().getAllSms())
+        candidates.forEach { candidate ->
+            db.recurringPaymentDao().upsert(
+                RecurringPaymentEntity(
+                    id = "recurring:${candidate.normalizedPayee}",
+                    payee = candidate.payee,
+                    normalizedPayee = candidate.normalizedPayee,
+                    typicalAmount = candidate.amount,
+                    cadence = candidate.cadence,
+                    occurrenceCount = candidate.count,
+                    lastPaidAt = candidate.lastPaidAt,
+                    nextExpectedAt = candidate.nextExpectedAt,
+                    confidence = candidate.confidence,
+                    isConfirmed = false
+                )
+            )
+        }
+    }
+
+    data class WeeklyFinancialReport(
+        val from: Long,
+        val until: Long,
+        val totalDebits: Double,
+        val totalCredits: Double,
+        val byPayee: List<Pair<String, Double>>,
+        val transactionCount: Int
+    )
+
+    suspend fun buildWeeklyFinancialReport(now: Long = System.currentTimeMillis()): WeeklyFinancialReport =
+        withContext(Dispatchers.IO) {
+            val from = now - 7L * 86_400_000L
+            val rows = db.smsDao().getAllSms().filter { it.timestamp in from..now && it.category == SmsCategory.TRANSACTION.name }
+            val debits = rows.filter { it.direction == TransactionDirection.DEBIT.name }
+            val credits = rows.filter { it.direction == TransactionDirection.CREDIT.name }
+            WeeklyFinancialReport(
+                from = from,
+                until = now,
+                totalDebits = debits.sumOf { it.amount ?: 0.0 },
+                totalCredits = credits.sumOf { it.amount ?: 0.0 },
+                byPayee = debits.groupBy { it.merchant?.ifBlank { null } ?: "Uncategorised" }
+                    .mapValues { (_, items) -> items.sumOf { it.amount ?: 0.0 } }
+                    .toList().sortedByDescending { it.second }.take(10),
+                transactionCount = rows.size
+            )
+        }
 
     suspend fun markSmsImported(id: String) = withContext(Dispatchers.IO) {
         db.smsDao().markImported(id)
@@ -323,6 +372,29 @@ class RembrandtRepository(
     suspend fun insertCapturedNotification(notification: CapturedNotificationEntity) =
         withContext(Dispatchers.IO) {
             db.notificationDao().insertNotification(notification)
+            val candidate = PetrichorIntelligence.eventCandidate(notification)
+            if (candidate != null) {
+                val eventId = "signal-event:${notification.id}"
+                db.petrichorEventDao().upsert(
+                    PetrichorEventEntity(
+                        id = eventId,
+                        title = candidate.title,
+                        details = candidate.details,
+                        startAt = candidate.startAt,
+                        sourceApp = notification.appLabel,
+                        sourceId = notification.id,
+                        status = "SUGGESTED",
+                        confidence = candidate.confidence
+                    )
+                )
+                db.knowledgeGraphDao().upsertNode(
+                    KnowledgeNodeEntity(
+                        id = "event:$eventId", kind = "EVENT", name = candidate.title,
+                        normalizedName = "event:$eventId", description = candidate.details.take(500),
+                        sourceId = eventId, confidence = candidate.confidence
+                    )
+                )
+            }
         }
 
     suspend fun getLatestActiveByKey(notifKey: String): CapturedNotificationEntity? =
