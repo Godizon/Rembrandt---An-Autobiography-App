@@ -9,15 +9,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccountTree
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.Chat
-import androidx.compose.material.icons.rounded.CurrencyRupee
 import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -57,35 +52,18 @@ fun PetrichorCommandCentreScreen(
     modifier: Modifier = Modifier
 ) {
     val now = System.currentTimeMillis()
-    val tomorrowStart = java.util.Calendar.getInstance().apply {
-        add(java.util.Calendar.DAY_OF_YEAR, 1)
-        set(java.util.Calendar.HOUR_OF_DAY, 0); set(java.util.Calendar.MINUTE, 0)
-        set(java.util.Calendar.SECOND, 0); set(java.util.Calendar.MILLISECOND, 0)
-    }.timeInMillis
-    val tomorrowEnd = tomorrowStart + 86_400_000L
-    val tomorrowSignals = notifications.filter {
-        val t = it.contentText.lowercase(Locale.ROOT)
-        listOf("tomorrow", "by tomorrow", "due tomorrow", "meet tomorrow").any(t::contains)
-    }
+    val weekStart = now - 7L * 86_400_000L
+    val weeklyTransactions = sms.filter { it.timestamp >= weekStart && it.category == "TRANSACTION" }
+    val weeklyDebits = weeklyTransactions.filter { it.direction == "DEBIT" }.sumOf { it.amount ?: 0.0 }
+    val weeklyCredits = weeklyTransactions.filter { it.direction == "CREDIT" }.sumOf { it.amount ?: 0.0 }
+    val weeklySplits = expenses.filter { it.createdAt >= weekStart }
     val grouped = notifications.filter { it.senderOrTitle.isNotBlank() }
         .groupBy { it.senderOrTitle.trim() }
         .mapValues { (_, rows) -> rows.sortedByDescending { it.timestamp } }
-        .entries.sortedByDescending { it.value.firstOrNull()?.timestamp ?: 0L }
-        .take(8)
-    val monthlyExpenses = expenses.filter { it.createdAt >= now - 30L * 86_400_000L }
-    val totalSpend = monthlyExpenses.sumOf { it.totalAmount }
-    val unsettled = expenses.filterNot { it.isSettled }
-    val transactionSms = sms.filter { it.category == "TRANSACTION" }
-    val weekStart = now - 7L * 86_400_000L
-    val weeklySplits = expenses.filter { it.createdAt >= weekStart }
-    val weeklyTotal = weeklySplits.sumOf { it.totalAmount }
-    val eventSignals = notifications.filter { n ->
-        val body = n.contentText.lowercase(Locale.ROOT)
-        listOf("meeting", "meet", "appointment", "interview", "deadline", "review", "call").any(body::contains)
-    }.take(12)
-    val confirmedEvents = events.filter { it.status == "CONFIRMED" }
+        .entries.sortedByDescending { it.value.firstOrNull()?.timestamp ?: 0L }.take(10)
+    val confirmedEvents = events.filter { it.status == "CONFIRMED" || it.status == "COMPLETED" }
     val suggestedEvents = events.filter { it.status == "SUGGESTED" }
-    val upcomingPlaceTasks = places.filter { it.isActive }
+    val pending = events.filter { it.status == "SUGGESTED" }
 
     LazyColumn(
         modifier = modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp),
@@ -93,124 +71,93 @@ fun PetrichorCommandCentreScreen(
     ) {
         item {
             Text("Petrichor Command Centre", style = MaterialTheme.typography.headlineMedium)
-            Text("Your day, conversations, people and money — from information Rembrandt has captured.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Your day, conversations, knowledge, events and money — from locally captured information.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            TextButton(onClick = { onAskPetrichor("Refresh my personal knowledge graph, analyse recent transaction SMS for recurring payments, and review possible events.") }) { Text("Refresh Petrichor insights") }
         }
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)) {
-                Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Row { Text("Tomorrow", style = MaterialTheme.typography.titleLarge); Spacer(Modifier.weight(1f)); Text(SimpleDateFormat("EEE, d MMM", Locale.getDefault()).format(Date(tomorrowStart)), color = MaterialTheme.colorScheme.onSurfaceVariant) }
-                    Text("${tomorrowSignals.size} captured message(s) mention tomorrow. ${unreplied.size} conversations are awaiting a reply.", style = MaterialTheme.typography.bodyMedium)
-                    Text("Petrichor currently derives this preview from captured messages; it does not yet infer a confirmed calendar event unless a reminder was scheduled.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Text("Ask: What do I need to do tomorrow?", color = MaterialTheme.colorScheme.primary, modifier = Modifier.padding(top = 4.dp))
-                }
-            }
-        }
-        item {
-            SectionHeading("Follow-ups & reminders")
-            SummaryCard("Pending replies", "${unreplied.size} conversations need attention", "Ask Petrichor to prioritise my pending replies", onAskPetrichor)
-            SummaryCard("Tomorrow signals", "${tomorrowSignals.size} messages mention tomorrow", "Summarise my plans for tomorrow", onAskPetrichor)
-            SummaryCard("Active place tasks", "${upcomingPlaceTasks.size} location-based tasks active", "What should I do when I reach my saved places?", onAskPetrichor)
+            SectionHeading("Personal command centre")
+            SummaryCard("Pending replies", "${unreplied.size} conversations awaiting a reply", "Prioritise my pending replies", onAskPetrichor)
+            SummaryCard("Upcoming / suggested events", "${pending.size} events need review · ${confirmedEvents.size} confirmed", "What do I need to do tomorrow?", onAskPetrichor)
+            SummaryCard("Active place tasks", "${places.count { it.isActive }} location-based tasks", "What should I do at my saved places?", onAskPetrichor)
         }
         item {
             SectionHeading("Conversation intelligence")
-            Text("Grouped by sender from captured notifications. A notification may represent a thread summary rather than a complete chat history.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Messages are grouped by sender from captured notifications. A notification may be a thread summary, not a complete chat transcript.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         items(grouped.toList(), key = { it.key }) { (sender, rows) ->
             Card {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(sender, style = MaterialTheme.typography.titleMedium)
-                    Text(rows.first().contentText.take(220), style = MaterialTheme.typography.bodyMedium)
-                    Text("${rows.size} captured notification(s) · latest ${SimpleDateFormat("d MMM, h:mm a", Locale.getDefault()).format(Date(rows.first().timestamp))}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(rows.first().contentText.take(240), style = MaterialTheme.typography.bodyMedium)
+                    Text("${rows.size} captured notification(s) · ${SimpleDateFormat("d MMM, h:mm a", Locale.getDefault()).format(Date(rows.first().timestamp))}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    TextButton(onClick = { onAskPetrichor("Summarise my recent conversation with $sender and identify open questions or follow-ups.") }) { Text("Summarise conversation") }
                 }
             }
         }
         item {
-            SectionHeading("Knowledge graph")
-            SummaryCard("Connected knowledge", "${graphNodes.size} nodes · ${graphEdges.size} evidence links", "What do I know about Ankur and the projects we discussed?", onAskPetrichor)
-            Text("Links are created from explicit saved people, places and memory name matches. They are evidence links, not proof of a relationship.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            SectionHeading("Persistent knowledge graph")
+            SummaryCard("Connected knowledge", "${graphNodes.size} nodes · ${graphEdges.size} evidence links", "What do I know about people, projects, places and decisions connected to Ankur?", onAskPetrichor)
+            Text("Links are inferred from saved people, places and explicit memory name matches. Treat them as evidence-backed suggestions, not proof.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         item {
-            SectionHeading("Meetings & event history")
-            Text("${confirmedEvents.size} confirmed event(s) · ${suggestedEvents.size} awaiting review", style = MaterialTheme.typography.bodyMedium)
+            SectionHeading("Verified meeting & event history")
+            Text("${confirmedEvents.size} confirmed/completed · ${suggestedEvents.size} awaiting review", style = MaterialTheme.typography.bodyMedium)
         }
-        items(suggestedEvents, key = { "event:" + it.id }) { event ->
+        items(suggestedEvents, key = { "suggested:" + it.id }) { event ->
             Card {
-                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                     Text(event.title, style = MaterialTheme.typography.titleMedium)
                     Text(event.details.take(220), style = MaterialTheme.typography.bodySmall)
+                    Text("Suggested · ${(event.confidence * 100).toInt()}% confidence · ${event.sourceApp}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        androidx.compose.material3.TextButton(onClick = { onConfirmEvent(event) }) { Text("Confirm event") }
-                        androidx.compose.material3.TextButton(onClick = { onDismissEvent(event.id) }) { Text("Dismiss") }
+                        TextButton(onClick = { onConfirmEvent(event) }) { Text("Confirm event") }
+                        TextButton(onClick = { onDismissEvent(event.id) }) { Text("Dismiss") }
                     }
                 }
             }
         }
         items(confirmedEvents, key = { "confirmed:" + it.id }) { event ->
-            SummaryCard("Confirmed · ${event.title}", event.startAt?.let { SimpleDateFormat("EEE, d MMM · h:mm a", Locale.getDefault()).format(Date(it)) } ?: "Date not confirmed", "What meetings have I confirmed recently?", onAskPetrichor)
-        }
-        if (eventSignals.isNotEmpty()) {
-            item {
-                Text("Potential event messages (${eventSignals.size}) are shown as leads only. Confirming a lead will save it to event history.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-            items(eventSignals, key = { "lead:" + it.id }) { signal ->
-                Card {
-                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Text(signal.senderOrTitle, style = MaterialTheme.typography.titleSmall)
-                        Text(signal.contentText.take(180), style = MaterialTheme.typography.bodySmall)
-                        androidx.compose.material3.TextButton(onClick = {
-                            onConfirmEvent(PetrichorEventEntity(
-                                id = "event:" + signal.id,
-                                title = signal.contentText.lineSequence().firstOrNull()?.take(100).orEmpty().ifBlank { "Event from message" },
-                                details = signal.contentText,
-                                sourceApp = signal.appLabel,
-                                sourceId = signal.id,
-                                status = "CONFIRMED",
-                                confidence = 0.6f
-                            ))
-                        }) { Text("Add to verified history") }
-                    }
+            Card {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(event.title, style = MaterialTheme.typography.titleMedium)
+                    Text(event.startAt?.let { SimpleDateFormat("EEE, d MMM yyyy · h:mm a", Locale.getDefault()).format(Date(it)) } ?: "Date not confirmed", style = MaterialTheme.typography.bodySmall)
+                    Text("Verified by your confirmation · ${event.status}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
         }
         item {
             SectionHeading("Recurring payments")
-            Text("Detected from repeated debit transaction SMS with similar payee, amount and intervals. Review before treating a pattern as a subscription.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Candidates are inferred from at least three similar debit SMS entries and regular intervals. Confirm them before treating them as subscriptions.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        items(recurringPayments, key = { "recurring:" + it.id }) { payment ->
+        items(recurringPayments, key = { it.id }) { payment ->
             Card {
                 Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(payment.payee, style = MaterialTheme.typography.titleMedium)
-                    Text("₹${"%.2f".format(Locale.ROOT, payment.typicalAmount)} · ${payment.cadence.lowercase()} · ${payment.occurrenceCount} matches · ${(payment.confidence * 100).toInt()}% confidence", style = MaterialTheme.typography.bodySmall)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        androidx.compose.material3.TextButton(onClick = { onConfirmRecurring(payment.id, true) }) { Text(if (payment.isConfirmed) "Confirmed" else "Confirm") }
-                        androidx.compose.material3.TextButton(onClick = { onConfirmRecurring(payment.id, false) }) { Text("Not recurring") }
-                    }
+                    Text("₹${"%.2f".format(Locale.ROOT, payment.typicalAmount)} · ${payment.cadence.lowercase(Locale.ROOT)} · ${payment.occurrenceCount} matches · ${(payment.confidence * 100).toInt()}% confidence", style = MaterialTheme.typography.bodySmall)
+                    Text("Estimated next payment: ${SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(payment.nextExpectedAt ?: payment.lastPaidAt))}", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { onConfirmRecurring(payment.id, !payment.isConfirmed) }) { Text(if (payment.isConfirmed) "Confirmed · undo" else "Confirm recurring payment") }
                 }
             }
         }
         item {
             SectionHeading("Weekly financial report")
-            SummaryCard("Recorded expense splits", "₹${"%.2f".format(Locale.ROOT, weeklyTotal)} over the last 7 days · ${weeklySplits.size} split(s)", "Prepare my weekly financial report", onAskPetrichor)
-            SummaryCard("Transaction SMS", "${transactionSms.count { it.timestamp >= weekStart }} debit/credit transaction messages this week", "Summarise my weekly bank and UPI transactions", onAskPetrichor)
-            Text("The weekly report uses expense splits and transaction SMS as separate signals. It does not yet reconcile both sources or calculate a bank-account balance.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Card {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("Last 7 days · transaction SMS", style = MaterialTheme.typography.titleMedium)
+                    Text("Debits: ₹${"%.2f".format(Locale.ROOT, weeklyDebits)}")
+                    Text("Credits: ₹${"%.2f".format(Locale.ROOT, weeklyCredits)}")
+                    Text("Transactions: ${weeklyTransactions.size} · expense splits: ${weeklySplits.size}", style = MaterialTheme.typography.bodySmall)
+                    Text("SMS transactions and expense splits are separate sources and may overlap; they are not added together.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    TextButton(onClick = { onAskPetrichor("Prepare a detailed weekly financial report for the last 7 days using transaction SMS and recorded expense splits. Keep the sources separate to avoid double counting.") }) { Text("Generate report with Petrichor") }
+                }
+            }
         }
         item {
             SectionHeading("People, places & memories")
-            SummaryCard("People", "${people.size} known people", "What do I know about the people I talk to?", onAskPetrichor)
-            SummaryCard("Places", "${places.size} saved place task(s)", "Summarise my saved places and tasks", onAskPetrichor)
+            SummaryCard("Known people", "${people.size} people", "What do I know about the people I talk to?", onAskPetrichor)
+            SummaryCard("Places", "${places.size} saved place tasks", "Summarise my saved places and tasks", onAskPetrichor)
             SummaryCard("Memories", "${memories.size} memories in the current view", "What have I saved recently?", onAskPetrichor)
-            Text("These are linked source collections, not yet a persistent graph of verified relationships or events.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        item {
-            SectionHeading("Financial intelligence")
-            SummaryCard("Tracked expense splits", "₹${"%.2f".format(Locale.ROOT, totalSpend)} in the last 30 days", "Summarise my spending this month", onAskPetrichor)
-            SummaryCard("Unsettled splits", "${unsettled.size} split(s) not marked settled", "Who do I still need to settle up with?", onAskPetrichor)
-            SummaryCard("Transaction SMS", "${transactionSms.size} transaction message(s) captured", "Summarise my recent transaction messages", onAskPetrichor)
-            Text("Totals use recorded expense splits only. Transaction SMS are counted separately to avoid double-counting; recurring-payment detection and bank reconciliation are not yet implemented.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        item {
-            SectionHeading("Email")
-            Text("${emails.size} synced email record(s) available to Petrichor.", style = MaterialTheme.typography.bodyMedium)
+            SummaryCard("Email", "${emails.size} synced email records", "Summarise my important recent emails", onAskPetrichor)
         }
     }
 }
