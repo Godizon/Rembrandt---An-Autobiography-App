@@ -27,6 +27,10 @@ import com.example.data.local.GmailMessageEntity
 import com.example.data.local.KnownPersonEntity
 import com.example.data.local.MemoryEntryEntity
 import com.example.data.local.PlaceTaskEntity
+import com.example.data.local.PetrichorEventEntity
+import com.example.data.local.RecurringPaymentEntity
+import com.example.data.local.KnowledgeNodeEntity
+import com.example.data.local.KnowledgeEdgeEntity
 import com.example.data.local.SmsRecordEntity
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -42,6 +46,13 @@ fun PetrichorCommandCentreScreen(
     expenses: List<ExpenseSplitEntity>,
     sms: List<SmsRecordEntity>,
     emails: List<GmailMessageEntity>,
+    events: List<PetrichorEventEntity>,
+    recurringPayments: List<RecurringPaymentEntity>,
+    graphNodes: List<KnowledgeNodeEntity>,
+    graphEdges: List<KnowledgeEdgeEntity>,
+    onConfirmEvent: (PetrichorEventEntity) -> Unit,
+    onDismissEvent: (String) -> Unit,
+    onConfirmRecurring: (String, Boolean) -> Unit,
     onAskPetrichor: (String) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -65,6 +76,15 @@ fun PetrichorCommandCentreScreen(
     val totalSpend = monthlyExpenses.sumOf { it.totalAmount }
     val unsettled = expenses.filterNot { it.isSettled }
     val transactionSms = sms.filter { it.category == "TRANSACTION" }
+    val weekStart = now - 7L * 86_400_000L
+    val weeklySplits = expenses.filter { it.createdAt >= weekStart }
+    val weeklyTotal = weeklySplits.sumOf { it.totalAmount }
+    val eventSignals = notifications.filter { n ->
+        val body = n.contentText.lowercase(Locale.ROOT)
+        listOf("meeting", "meet", "appointment", "interview", "deadline", "review", "call").any(body::contains)
+    }.take(12)
+    val confirmedEvents = events.filter { it.status == "CONFIRMED" }
+    val suggestedEvents = events.filter { it.status == "SUGGESTED" }
     val upcomingPlaceTasks = places.filter { it.isActive }
 
     LazyColumn(
@@ -103,6 +123,76 @@ fun PetrichorCommandCentreScreen(
                     Text("${rows.size} captured notification(s) · latest ${SimpleDateFormat("d MMM, h:mm a", Locale.getDefault()).format(Date(rows.first().timestamp))}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
+        }
+        item {
+            SectionHeading("Knowledge graph")
+            SummaryCard("Connected knowledge", "${graphNodes.size} nodes · ${graphEdges.size} evidence links", "What do I know about Ankur and the projects we discussed?", onAskPetrichor)
+            Text("Links are created from explicit saved people, places and memory name matches. They are evidence links, not proof of a relationship.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        item {
+            SectionHeading("Meetings & event history")
+            Text("${confirmedEvents.size} confirmed event(s) · ${suggestedEvents.size} awaiting review", style = MaterialTheme.typography.bodyMedium)
+        }
+        items(suggestedEvents, key = { "event:" + it.id }) { event ->
+            Card {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(event.title, style = MaterialTheme.typography.titleMedium)
+                    Text(event.details.take(220), style = MaterialTheme.typography.bodySmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        androidx.compose.material3.TextButton(onClick = { onConfirmEvent(event) }) { Text("Confirm event") }
+                        androidx.compose.material3.TextButton(onClick = { onDismissEvent(event.id) }) { Text("Dismiss") }
+                    }
+                }
+            }
+        }
+        items(confirmedEvents, key = { "confirmed:" + it.id }) { event ->
+            SummaryCard("Confirmed · ${event.title}", event.startAt?.let { SimpleDateFormat("EEE, d MMM · h:mm a", Locale.getDefault()).format(Date(it)) } ?: "Date not confirmed", "What meetings have I confirmed recently?", onAskPetrichor)
+        }
+        if (eventSignals.isNotEmpty()) {
+            item {
+                Text("Potential event messages (${eventSignals.size}) are shown as leads only. Confirming a lead will save it to event history.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            items(eventSignals, key = { "lead:" + it.id }) { signal ->
+                Card {
+                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(signal.senderOrTitle, style = MaterialTheme.typography.titleSmall)
+                        Text(signal.contentText.take(180), style = MaterialTheme.typography.bodySmall)
+                        androidx.compose.material3.TextButton(onClick = {
+                            onConfirmEvent(PetrichorEventEntity(
+                                id = "event:" + signal.id,
+                                title = signal.contentText.lineSequence().firstOrNull()?.take(100).orEmpty().ifBlank { "Event from message" },
+                                details = signal.contentText,
+                                sourceApp = signal.appLabel,
+                                sourceId = signal.id,
+                                status = "CONFIRMED",
+                                confidence = 0.6f
+                            ))
+                        }) { Text("Add to verified history") }
+                    }
+                }
+            }
+        }
+        item {
+            SectionHeading("Recurring payments")
+            Text("Detected from repeated debit transaction SMS with similar payee, amount and intervals. Review before treating a pattern as a subscription.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        items(recurringPayments, key = { "recurring:" + it.id }) { payment ->
+            Card {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(payment.payee, style = MaterialTheme.typography.titleMedium)
+                    Text("₹${"%.2f".format(Locale.ROOT, payment.typicalAmount)} · ${payment.cadence.lowercase()} · ${payment.occurrenceCount} matches · ${(payment.confidence * 100).toInt()}% confidence", style = MaterialTheme.typography.bodySmall)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        androidx.compose.material3.TextButton(onClick = { onConfirmRecurring(payment.id, true) }) { Text(if (payment.isConfirmed) "Confirmed" else "Confirm") }
+                        androidx.compose.material3.TextButton(onClick = { onConfirmRecurring(payment.id, false) }) { Text("Not recurring") }
+                    }
+                }
+            }
+        }
+        item {
+            SectionHeading("Weekly financial report")
+            SummaryCard("Recorded expense splits", "₹${"%.2f".format(Locale.ROOT, weeklyTotal)} over the last 7 days · ${weeklySplits.size} split(s)", "Prepare my weekly financial report", onAskPetrichor)
+            SummaryCard("Transaction SMS", "${transactionSms.count { it.timestamp >= weekStart }} debit/credit transaction messages this week", "Summarise my weekly bank and UPI transactions", onAskPetrichor)
+            Text("The weekly report uses expense splits and transaction SMS as separate signals. It does not yet reconcile both sources or calculate a bank-account balance.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
         item {
             SectionHeading("People, places & memories")
