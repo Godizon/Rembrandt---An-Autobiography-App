@@ -45,7 +45,7 @@ class MorningBriefingReceiver : BroadcastReceiver() {
                 val overnightLines = overnight.map { "New message: ${it.senderOrTitle} — ${it.contentText.take(90)}" }
                 val allLines = lines + overnightLines
                 val headline = if (allLines.isEmpty()) "Your day is clear. No confirmed events or urgent follow-ups found." else "${allLines.size} items may need your attention today."
-                val narrative = allLines.joinToString("\\n").ifBlank { "Petrichor checked your local reminders, events, commitments, recent messages and expected recurring payments." }
+                val narrative = allLines.joinToString("\n").ifBlank { "Petrichor checked your local reminders, events, commitments, recent messages and expected recurring payments." }
                 AlertDispatcher.postMorningBriefingNotification(context, headline, narrative)
                 scheduleNext(context)
             } finally {
