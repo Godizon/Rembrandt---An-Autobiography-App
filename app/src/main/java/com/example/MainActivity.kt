@@ -223,6 +223,7 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
     val knowledgeEdges by viewModel.knowledgeEdges.collectAsStateWithLifecycle()
     val petrichorEvents by viewModel.petrichorEvents.collectAsStateWithLifecycle()
     val recurringPayments by viewModel.recurringPayments.collectAsStateWithLifecycle()
+    val weeklyFinancialReport by viewModel.weeklyFinancialReport.collectAsStateWithLifecycle()
 
     var showCaptureSheet by remember { mutableStateOf(false) }
     var showUpiSheet by remember { mutableStateOf(false) }
@@ -365,6 +366,9 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
                             onConfirmEvent = viewModel::confirmEvent,
                             onDismissEvent = viewModel::dismissEvent,
                             onConfirmRecurring = viewModel::confirmRecurringPayment,
+                            weeklyReport = weeklyFinancialReport,
+                            onRefreshInsights = viewModel::refreshPetrichorInsights,
+                            onRefreshWeekly = viewModel::refreshWeeklyFinancialReport,
                             onAskPetrichor = { prompt ->
                                 navController.navigate(ROUTE_PETRICHOR) { launchSingleTop = true }
                                 viewModel.sendPetrichorMessage(prompt)
