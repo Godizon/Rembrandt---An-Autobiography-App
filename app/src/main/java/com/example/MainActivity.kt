@@ -63,6 +63,7 @@ import androidx.navigation.compose.rememberNavController
 import com.example.system.AlertDispatcher
 import com.example.ui.InboxScreen
 import com.example.ui.PetrichorScreen
+import com.example.ui.PetrichorCommandCentreScreen
 import com.example.ui.PendingUpiDraft
 import com.example.ui.PlacesScreen
 import com.example.ui.RemindersScreen
@@ -82,6 +83,7 @@ private enum class RembrandtRoute(
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector
 ) {
+    COMMAND("command", R.string.tab_command, Icons.Rounded.AutoAwesome, Icons.Outlined.AutoStories),
     TIMELINE("timeline", R.string.tab_timeline, Icons.Rounded.AutoStories, Icons.Outlined.AutoStories),
     INBOX("inbox", R.string.tab_inbox, Icons.Rounded.Inbox, Icons.Outlined.Inbox),
     WATCHERS("watchers", R.string.tab_watchers, Icons.Rounded.NotificationsActive, Icons.Outlined.NotificationsActive),
@@ -333,6 +335,22 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
                     startDestination = RembrandtRoute.TIMELINE.route,
                     modifier = Modifier.weight(1f)
                 ) {
+                    composable(RembrandtRoute.COMMAND.route) {
+                        PetrichorCommandCentreScreen(
+                            notifications = dayNotifications,
+                            unreplied = unrepliedMessages,
+                            memories = memories,
+                            people = knownPeople,
+                            places = placeTasks,
+                            expenses = expenses,
+                            sms = smsRecords,
+                            emails = gmailMessages,
+                            onAskPetrichor = { prompt ->
+                                navController.navigate(ROUTE_PETRICHOR) { launchSingleTop = true }
+                                viewModel.sendPetrichorMessage(prompt)
+                            }
+                        )
+                    }
                     composable(RembrandtRoute.TIMELINE.route) {
                         TimelineScreen(
                             selectedDayKey = selectedDayKey,
