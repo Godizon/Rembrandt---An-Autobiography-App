@@ -105,6 +105,40 @@ class RembrandtRepository(
                 graph.upsertEdge(KnowledgeEdgeEntity(id = "place:${place.placeName.lowercase()}|memory:${memory.id}", fromNodeId = "place:" + place.placeName.trim().lowercase(), toNodeId = nodeId, relation = "ASSOCIATED_WITH", evidence = "Place match in saved memory", confidence = 0.8f))
             }
         }
+        db.gmailDao().getAllMessages()
+            .filter { it.genre == EmailGenre.WORK_ACTION.name && it.subject.isNotBlank() }
+            .forEach { email ->
+                val projectName = email.subject.trim()
+                val projectId = "project:" + projectName.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
+                graph.upsertNode(
+                    KnowledgeNodeEntity(
+                        id = projectId,
+                        kind = "PROJECT",
+                        name = projectName,
+                        normalizedName = projectId,
+                        description = email.snippet.take(500),
+                        sourceId = email.id,
+                        confidence = 0.7f
+                    )
+                )
+                people.filter { person ->
+                    person.displayName.isNotBlank() &&
+                        (email.senderName.contains(person.displayName, true) ||
+                            email.bodyText.contains(person.displayName, true) ||
+                            person.nicknameList().any { it.isNotBlank() && email.bodyText.contains(it, true) })
+                }.forEach { person ->
+                    graph.upsertEdge(
+                        KnowledgeEdgeEntity(
+                            id = "person-project:${person.id}:$projectId",
+                            fromNodeId = "person:" + person.displayName.trim().lowercase(),
+                            toNodeId = projectId,
+                            relation = "CONTRIBUTES_TO",
+                            evidence = "Matched work email sender or body",
+                            confidence = 0.7f
+                        )
+                    )
+                }
+            }
         signals.forEach { signal ->
             val signalId = "signal:" + signal.id
             graph.upsertNode(KnowledgeNodeEntity(id = signalId, kind = "CONVERSATION", name = signal.senderOrTitle.ifBlank { signal.appLabel }, normalizedName = signalId, description = signal.contentText.take(500), sourceId = signal.id))
