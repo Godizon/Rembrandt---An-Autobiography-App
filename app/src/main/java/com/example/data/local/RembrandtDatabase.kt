@@ -24,7 +24,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         RecurringPaymentEntity::class,
         MessageInsightEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 abstract class RembrandtDatabase : RoomDatabase() {
@@ -71,6 +71,11 @@ abstract class RembrandtDatabase : RoomDatabase() {
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_message_insights_dueAt ON message_insights(dueAt)")
             }
         }
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE place_tasks ADD COLUMN triggerOnExit INTEGER NOT NULL DEFAULT 0")
+            }
+        }
         @Volatile
         private var INSTANCE: RembrandtDatabase? = null
 
@@ -81,7 +86,7 @@ abstract class RembrandtDatabase : RoomDatabase() {
                     RembrandtDatabase::class.java,
                     "rembrandt_local.db"
                 )
-                    .addMigrations(MIGRATION_4_5, MIGRATION_5_6)
+                    .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                     .fallbackToDestructiveMigration(true)
                     .build()
                     .also { INSTANCE = it }
