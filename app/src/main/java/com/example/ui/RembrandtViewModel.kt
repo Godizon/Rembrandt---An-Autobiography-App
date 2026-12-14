@@ -296,15 +296,6 @@ class RembrandtViewModel @JvmOverloads constructor(
         repository.observeAllPeople()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val knowledgeNodes: StateFlow<List<com.example.data.local.KnowledgeNodeEntity>> =
-        repository.observeKnowledgeNodes().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-    val knowledgeEdges: StateFlow<List<com.example.data.local.KnowledgeEdgeEntity>> =
-        repository.observeKnowledgeEdges().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-    val petrichorEvents: StateFlow<List<com.example.data.local.PetrichorEventEntity>> =
-        repository.observePetrichorEvents().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-    val recurringPayments: StateFlow<List<com.example.data.local.RecurringPaymentEntity>> =
-        repository.observeRecurringPayments().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
     init {
         refreshPermissions()
         viewModelScope.launch {
@@ -334,9 +325,7 @@ class RembrandtViewModel @JvmOverloads constructor(
         viewModelScope.launch { repository.updatePetrichorEventStatus(id, "DISMISSED") }
     }
 
-    fun confirmRecurringPayment(id: String, confirmed: Boolean) {
-        viewModelScope.launch { repository.confirmRecurringPayment(id, confirmed) }
-    }
+
 
     fun refreshPermissions() {
         val notifGranted = RembrandtNotificationListener.isAccessGranted(appContext)
