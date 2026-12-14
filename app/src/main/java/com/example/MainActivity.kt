@@ -326,7 +326,6 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
                         val moreSelected = currentRoute == RembrandtRoute.REMINDERS.route ||
                             currentRoute == RembrandtRoute.PLACES.route ||
                             currentRoute == RembrandtRoute.SETTINGS.route
-                        androidx.compose.foundation.layout.Box {
                             NavigationBarItem(
                                 selected = moreSelected,
                                 onClick = { showMoreNavigation = true },
@@ -367,7 +366,6 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
                                     )
                                 }
                             }
-                        }
                     }
                 }
             }
