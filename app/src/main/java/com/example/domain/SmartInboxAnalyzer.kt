@@ -19,8 +19,12 @@ object SmartInboxAnalyzer {
         """\b(?:can you|could you|please|kindly|need you to|please send|please share|let me know|confirm|review|submit|complete)\b""",
         RegexOption.IGNORE_CASE
     )
+    private val importantLaterPattern = Regex(
+        """\b(?:for your reference|keep in mind|when you get a chance|no rush|next week|upcoming|for later|important to remember)\b""",
+        RegexOption.IGNORE_CASE
+    )
     private val urgentPattern = Regex(
-        """\b(?:urgent|asap|today|tonight|deadline|due|by tomorrow|immediately|important)\b""",
+        """\b(?:urgent|asap|today|tonight|deadline|due|by tomorrow|immediately)\b""",
         RegexOption.IGNORE_CASE
     )
 
@@ -37,7 +41,8 @@ object SmartInboxAnalyzer {
             commitment != null -> SmartInboxCategory.WAITING_FOR_SOMEONE
             isRequest -> SmartInboxCategory.ACTION_REQUIRED
             isQuestion -> SmartInboxCategory.NEEDS_REPLY
-            urgentPattern.containsMatchIn(text) -> SmartInboxCategory.IMPORTANT_LATER
+            urgentPattern.containsMatchIn(text) -> SmartInboxCategory.ACTION_REQUIRED
+            importantLaterPattern.containsMatchIn(text) -> SmartInboxCategory.IMPORTANT_LATER
             else -> SmartInboxCategory.INFORMATIONAL
         }
         val senderKey = message.senderOrTitle.trim().lowercase(Locale.ROOT)
@@ -47,7 +52,8 @@ object SmartInboxAnalyzer {
             commitment != null -> 0.82f
             isRequest -> 0.78f
             isQuestion -> 0.68f
-            urgentPattern.containsMatchIn(text) -> 0.62f
+            urgentPattern.containsMatchIn(text) -> 0.72f
+            importantLaterPattern.containsMatchIn(text) -> 0.62f
             else -> 0.55f
         }
         return MessageInsightEntity(
