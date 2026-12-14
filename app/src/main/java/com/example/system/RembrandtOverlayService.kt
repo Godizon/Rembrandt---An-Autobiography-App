@@ -351,7 +351,7 @@ object OverlayWindowHost {
                     onClose()
                 })
                 row.addView(spacerW(6))
-                row.addView(styledBtn(if (reminderAt > System.currentTimeMillis()) "Use detected time" else "Choose time") {
+                row.addView(styledBtn(if (reminderAt > System.currentTimeMillis()) "Use detected time" else "Choose time", primary = true) {
                     fun pickTime(base: Calendar) {
                         DatePickerDialog(
                             ctx,

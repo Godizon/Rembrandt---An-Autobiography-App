@@ -661,7 +661,7 @@ class RembrandtViewModel @JvmOverloads constructor(
                         ruleMode = matchedRule.deliveryMode
                     )
                 }
-                _statusBanner.value = "Notification Reader active · Synced shade"
+                // Silent background sync success
             } else {
                 _statusBanner.value = "Reconnecting Notification Reader..."
             }
@@ -1419,7 +1419,7 @@ class RembrandtViewModel @JvmOverloads constructor(
                                 } else msg
                             }
                         }
-                        return@onCompleted
+                        return@generateReply
                     }
                     if (body == null) {
                         _petrichorMessages.update { it + PetrichorChatMessage(isUser = false, text = "I couldn't produce a usable draft. Please rephrase the instruction.", sourceTag = "Petrichor · Drafting") }

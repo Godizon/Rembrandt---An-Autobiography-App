@@ -183,7 +183,7 @@ object AlertDispatcher {
         }
 
         if (mode == DeliveryMode.ALARM) {
-            playChimeAndVibrate(context)
+            applyAlertSignals(context, mode)
         }
 
         val splitIntent = Intent(context, MainActivity::class.java).apply {
@@ -244,7 +244,7 @@ object AlertDispatcher {
         }
 
         if (mode == DeliveryMode.ALARM) {
-            playChimeAndVibrate(context)
+            applyAlertSignals(context, mode)
         }
 
         val openIntent = Intent(context, MainActivity::class.java).apply {

@@ -23,7 +23,7 @@ private class PetrichorVoiceInteractionSession(
     private val appContext: Context
 ) : VoiceInteractionSession(appContext) {
 
-    override fun onShow(args: Bundle, showFlags: Int) {
+    override fun onShow(args: Bundle?, showFlags: Int) {
         super.onShow(args, showFlags)
         val launch = Intent(appContext, MainActivity::class.java).apply {
             action = Intent.ACTION_ASSIST
