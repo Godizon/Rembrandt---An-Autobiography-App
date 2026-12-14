@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Tune
@@ -23,6 +24,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Inbox
+import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.Tune
@@ -63,6 +65,7 @@ import com.example.ui.InboxScreen
 import com.example.ui.PetrichorScreen
 import com.example.ui.PendingUpiDraft
 import com.example.ui.PlacesScreen
+import com.example.ui.RemindersScreen
 import com.example.ui.QuickCaptureSheet
 import com.example.ui.RembrandtViewModel
 import com.example.ui.SettingsScreen
@@ -82,6 +85,7 @@ private enum class RembrandtRoute(
     TIMELINE("timeline", R.string.tab_timeline, Icons.Rounded.AutoStories, Icons.Outlined.AutoStories),
     INBOX("inbox", R.string.tab_inbox, Icons.Rounded.Inbox, Icons.Outlined.Inbox),
     WATCHERS("watchers", R.string.tab_watchers, Icons.Rounded.NotificationsActive, Icons.Outlined.NotificationsActive),
+    REMINDERS("reminders", R.string.tab_reminders, Icons.Rounded.Alarm, Icons.Outlined.Alarm),
     PLACES("places", R.string.tab_places, Icons.Rounded.Place, Icons.Outlined.Place),
     SETTINGS("settings", R.string.tab_settings, Icons.Rounded.Tune, Icons.Outlined.Tune)
 }
@@ -413,6 +417,7 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
                             onDeleteExpense = viewModel::deleteExpense
                         )
                     }
+                    composable(RembrandtRoute.REMINDERS.route) { RemindersScreen() }
                     composable(RembrandtRoute.PLACES.route) {
                         PlacesScreen(
                             placeTasks = placeTasks,
