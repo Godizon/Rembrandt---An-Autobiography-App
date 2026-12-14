@@ -7,6 +7,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 import com.example.domain.LocalJournalSummarizer
+import com.example.domain.RecurringPaymentDetector
 import java.util.UUID
 
 class RembrandtRepository(
@@ -33,6 +34,13 @@ class RembrandtRepository(
 
     suspend fun confirmRecurringPayment(id: String, confirmed: Boolean) = withContext(Dispatchers.IO) {
         db.recurringPaymentDao().setConfirmed(id, confirmed)
+    }
+
+    suspend fun refreshRecurringPayments() = withContext(Dispatchers.IO) {
+        RecurringPaymentDetector.detect(db.smsDao().getAllSms()).forEach { detected ->
+            val old = db.recurringPaymentDao().observeAll()
+            db.recurringPaymentDao().upsert(detected)
+        }
     }
 
     suspend fun rebuildKnowledgeGraph() = withContext(Dispatchers.IO) {
