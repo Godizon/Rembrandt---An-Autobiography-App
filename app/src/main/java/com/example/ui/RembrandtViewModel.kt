@@ -1211,6 +1211,13 @@ class RembrandtViewModel @JvmOverloads constructor(
             return
         }
 
+        // Resolve clear relative-time reminders locally and deterministically. Do not send
+        // these to the chat answer path, where they can be mistaken for memory questions.
+        PetrichorActionRouter.parseRelativeReminder(query)?.let { reminder ->
+            schedulePetrichorReminder(reminder)
+            return
+        }
+
         if (CommunicationDraftRequest.parse(query) != null) {
             draftCommunication(query)
             return
