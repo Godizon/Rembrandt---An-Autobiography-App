@@ -570,7 +570,8 @@ class RembrandtViewModel @JvmOverloads constructor(
         contactName: String,
         appFilter: AppFilter,
         delayMinutes: Int,
-        deliveryMode: DeliveryMode
+        deliveryMode: DeliveryMode,
+        triggerOnExit: Boolean
     ) {
         if (contactName.isBlank()) return
         viewModelScope.launch {
@@ -794,7 +795,8 @@ class RembrandtViewModel @JvmOverloads constructor(
                     radiusMeters = radiusMeters.coerceIn(100f, 1000f),
                     title = title.trim(),
                     checklistJson = ChecklistItem.listToJson(items),
-                    deliveryMode = deliveryMode.name
+                    deliveryMode = deliveryMode.name,
+                    triggerOnExit = triggerOnExit
                 )
             )
             GeofenceManager.syncGeofences(appContext)
