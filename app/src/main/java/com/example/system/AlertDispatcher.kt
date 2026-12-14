@@ -103,6 +103,7 @@ object AlertDispatcher {
         val title = "$sender messaged you ${delayMinutes}m ago"
         val subtitle = "$appLabel • ${preview.take(120)}"
 
+        applyAlertSignals(context, mode)
         if (mode.overlay) {
             val shown = startOverlay(
                 context = context,
@@ -114,8 +115,6 @@ object AlertDispatcher {
             )
             if (shown) return
         }
-
-        applyAlertSignals(context, mode)
 
         val openIntent = Intent(context, MainActivity::class.java).apply {
             flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
