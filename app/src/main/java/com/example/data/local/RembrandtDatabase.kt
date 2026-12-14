@@ -21,9 +21,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         KnowledgeNodeEntity::class,
         KnowledgeEdgeEntity::class,
         PetrichorEventEntity::class,
-        RecurringPaymentEntity::class
+        RecurringPaymentEntity::class,
+        MessageInsightEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 abstract class RembrandtDatabase : RoomDatabase() {
@@ -39,6 +40,7 @@ abstract class RembrandtDatabase : RoomDatabase() {
     abstract fun knowledgeGraphDao(): KnowledgeGraphDao
     abstract fun petrichorEventDao(): PetrichorEventDao
     abstract fun recurringPaymentDao(): RecurringPaymentDao
+    abstract fun messageInsightDao(): MessageInsightDao
 
     companion object {
         private val MIGRATION_4_5 = object : Migration(4, 5) {
@@ -59,6 +61,16 @@ abstract class RembrandtDatabase : RoomDatabase() {
                 db.execSQL("CREATE INDEX IF NOT EXISTS index_recurring_payments_nextExpectedAt ON recurring_payments(nextExpectedAt)")
             }
         }
+        private val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE TABLE IF NOT EXISTS message_insights (id TEXT NOT NULL PRIMARY KEY, sourceNotificationId TEXT NOT NULL, conversationKey TEXT NOT NULL, sender TEXT NOT NULL, appLabel TEXT NOT NULL, category TEXT NOT NULL, summary TEXT NOT NULL, commitmentText TEXT, dueAt INTEGER, status TEXT NOT NULL, confidence REAL NOT NULL, sourceTimestamp INTEGER NOT NULL, updatedAt INTEGER NOT NULL)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_message_insights_sourceNotificationId ON message_insights(sourceNotificationId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_message_insights_conversationKey ON message_insights(conversationKey)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_message_insights_category ON message_insights(category)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_message_insights_status ON message_insights(status)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_message_insights_dueAt ON message_insights(dueAt)")
+            }
+        }
         @Volatile
         private var INSTANCE: RembrandtDatabase? = null
 
@@ -69,7 +81,7 @@ abstract class RembrandtDatabase : RoomDatabase() {
                     RembrandtDatabase::class.java,
                     "rembrandt_local.db"
                 )
-                    .addMigrations(MIGRATION_4_5)
+                    .addMigrations(MIGRATION_4_5, MIGRATION_5_6)
                     .fallbackToDestructiveMigration(true)
                     .build()
                     .also { INSTANCE = it }
