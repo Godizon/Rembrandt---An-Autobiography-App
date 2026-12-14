@@ -1,6 +1,7 @@
 package com.example.system
 
 import android.content.Context
+import android.app.ActivityManager
 import android.net.Uri
 import android.provider.OpenableColumns
 import com.example.domain.LocalModelPreset
@@ -129,6 +130,24 @@ class LocalLlmManager(private val appContext: Context) {
                     return@launch
                 }
                 releaseInternal()
+                val isLargeQwen = file.name.equals("Qwen3.5-4B_mixed_int4.litertlm", ignoreCase = true)
+                if (isLargeQwen) {
+                    val activityManager = appContext.getSystemService(Context.ACTIVITY_SERVICE) as ActivityManager
+                    val memoryInfo = ActivityManager.MemoryInfo()
+                    activityManager.getMemoryInfo(memoryInfo)
+                    val minimumAvailableBytes = 4L * 1024L * 1024L * 1024L
+                    if (memoryInfo.availMem < minimumAvailableBytes) {
+                        _status.update {
+                            it.copy(
+                                isLoading = false,
+                                isLoaded = false,
+                                activeBackendLabel = "Instant Memory",
+                                errorMessage = "Qwen3.5 4B was not loaded because Android reports only ${memoryInfo.availMem / (1024L * 1024L * 1024L)} GB available RAM. Close other apps and retry, or use Gemma 4 E2B / Qwen3 0.6B."
+                            )
+                        }
+                        return@withLock
+                    }
+                }
                 val presetName = PetrichorMemoryContext.presets.firstOrNull { it.fileName == file.name }?.name
                     ?: file.name.removeSuffix(".litertlm")
 
@@ -142,7 +161,11 @@ class LocalLlmManager(private val appContext: Context) {
                     )
                 }
 
-                val backendsToTry = if (preferGpu) {
+                // The 4B Qwen artifact is memory-heavy and has caused device-level exits on some
+                // Android GPUs. Prefer CPU for this model to avoid risky GPU delegate allocation.
+                val backendsToTry = if (isLargeQwen) {
+                    listOf("CPU (4B safety mode)" to Backend.CPU())
+                } else if (preferGpu) {
                     listOf("GPU" to Backend.GPU(), "CPU" to Backend.CPU())
                 } else {
                     listOf("CPU" to Backend.CPU())
@@ -229,12 +252,21 @@ class LocalLlmManager(private val appContext: Context) {
         onCompleted: (Result<String>) -> Unit
     ) {
         engineScope.launch {
-            val activeConv = conversation
-            if (!_status.value.isLoaded || activeConv == null) {
+            if (!_status.value.isLoaded || engine == null) {
                 onCompleted(Result.failure(IllegalStateException("Local model is not loaded")))
                 return@launch
             }
             if (_status.value.isGenerating) return@launch
+
+            // Petrichor retrieves relevant personal data from Room on every turn. Start a fresh
+            // LiteRT conversation so old long answers cannot exhaust the model's remaining state.
+            runCatching { conversation?.close() }
+            conversation = runCatching { engine?.createConversation(buildConversationConfig()) }.getOrNull()
+            val activeConv = conversation
+            if (activeConv == null) {
+                onCompleted(Result.failure(IllegalStateException("Could not create a fresh model conversation")))
+                return@launch
+            }
 
             _status.update { it.copy(isGenerating = true, errorMessage = null) }
             val accumulated = StringBuilder()
