@@ -438,3 +438,32 @@ data class RecurringPaymentEntity(
     val isConfirmed: Boolean = false,
     val updatedAt: Long = System.currentTimeMillis()
 )
+
+
+enum class SmartInboxCategory(val label: String) {
+    NEEDS_REPLY("Needs my reply"),
+    ACTION_REQUIRED("Action required"),
+    INFORMATIONAL("Informational"),
+    WAITING_FOR_SOMEONE("Waiting for someone"),
+    IMPORTANT_LATER("Important but not urgent")
+}
+
+@Entity(
+    tableName = "message_insights",
+    indices = [Index("sourceNotificationId", unique = true), Index("conversationKey"), Index("category"), Index("status"), Index("dueAt")]
+)
+data class MessageInsightEntity(
+    @PrimaryKey val id: String = UUID.randomUUID().toString(),
+    val sourceNotificationId: String,
+    val conversationKey: String,
+    val sender: String,
+    val appLabel: String,
+    val category: String = SmartInboxCategory.INFORMATIONAL.name,
+    val summary: String = "",
+    val commitmentText: String? = null,
+    val dueAt: Long? = null,
+    val status: String = "OPEN",
+    val confidence: Float = 0.5f,
+    val sourceTimestamp: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis()
+)
