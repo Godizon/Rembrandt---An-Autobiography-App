@@ -325,6 +325,26 @@ object AlertDispatcher {
         notifyIfPermitted(context, refId.hashCode(), builder.build())
     }
 
+    fun postMorningBriefingNotification(context: Context, headline: String, narrative: String) {
+        ensureChannels(context)
+        val openIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val pi = PendingIntent.getActivity(
+            context, 4041, openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = NotificationCompat.Builder(context, CHANNEL_DIGEST)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentTitle("Your Morning Petrichor Briefing")
+            .setContentText(headline)
+            .setStyle(NotificationCompat.BigTextStyle().bigText("$headline\\n$narrative"))
+            .setAutoCancel(true)
+            .setContentIntent(pi)
+            .build()
+        notifyIfPermitted(context, 4041, notification)
+    }
+
     fun postEveningDigestNotification(context: Context, headline: String, narrative: String) {
         ensureChannels(context)
         val openIntent = Intent(context, MainActivity::class.java).apply {
