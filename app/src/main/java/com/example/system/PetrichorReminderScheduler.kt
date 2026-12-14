@@ -40,6 +40,20 @@ object PetrichorReminderScheduler {
         saveAll(context, readAll(context).filter { it.triggerAtMillis > now })
     }
 
+    fun getPending(context: Context): List<ScheduledPetrichorReminder> =
+        readAll(context).filter { it.triggerAtMillis > System.currentTimeMillis() }.sortedBy { it.triggerAtMillis }
+
+    fun cancel(context: Context, id: String) {
+        saveAll(context, readAll(context).filterNot { it.id == id })
+        val intent = Intent(context, PetrichorReminderReceiver::class.java).apply {
+            putExtra(PetrichorReminderReceiver.EXTRA_ID, id)
+        }
+        val pending = PendingIntent.getBroadcast(context, id.hashCode(), intent, PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE)
+        pending?.let {
+            (context.getSystemService(Context.ALARM_SERVICE) as AlarmManager).cancel(it)
+            it.cancel()
+        }
+    }
     fun consume(context: Context, id: String): ScheduledPetrichorReminder? {
         val all = readAll(context)
         val found = all.firstOrNull { it.id == id }
