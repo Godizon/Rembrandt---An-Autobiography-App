@@ -73,13 +73,17 @@ object SmartInboxAnalyzer {
     private fun parseDueDate(text: String, referenceTime: Long): Long? {
         val hasTomorrow = Regex("""\btomorrow\b""", RegexOption.IGNORE_CASE).containsMatchIn(text)
         val hasToday = Regex("""\btoday|tonight\b""", RegexOption.IGNORE_CASE).containsMatchIn(text)
+        if (!hasToday && !hasTomorrow) return null
         val time = Regex("""\b(\d{1,2})(?::(\d{2}))?\s*(am|pm)\b""", RegexOption.IGNORE_CASE).find(text)
-            ?: return null
-        var hour = time.groupValues[1].toIntOrNull() ?: return null
-        val minute = time.groupValues[2].ifBlank { "0" }.toIntOrNull() ?: return null
-        if (hour !in 1..12 || minute !in 0..59 || (!hasToday && !hasTomorrow)) return null
-        if (time.groupValues[3].equals("pm", true) && hour != 12) hour += 12
-        if (time.groupValues[3].equals("am", true) && hour == 12) hour = 0
+        var hour = 0
+        var minute = 0
+        if (time != null) {
+            hour = time.groupValues[1].toIntOrNull() ?: return null
+            minute = time.groupValues[2].ifBlank { "0" }.toIntOrNull() ?: return null
+            if (hour !in 1..12 || minute !in 0..59) return null
+            if (time.groupValues[3].equals("pm", true) && hour != 12) hour += 12
+            if (time.groupValues[3].equals("am", true) && hour == 12) hour = 0
+        }
         return Calendar.getInstance().apply {
             timeInMillis = referenceTime
             if (hasTomorrow) add(Calendar.DAY_OF_YEAR, 1)
