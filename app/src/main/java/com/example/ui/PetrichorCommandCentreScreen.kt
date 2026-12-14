@@ -31,12 +31,7 @@ import com.example.data.local.PetrichorEventEntity
 import com.example.data.local.RecurringPaymentEntity
 import com.example.data.local.KnowledgeNodeEntity
 import com.example.data.local.KnowledgeEdgeEntity
-import com.example.data.local.PetrichorEventEntity
-import com.example.data.local.RecurringPaymentEntity
-import com.example.data.local.KnowledgeNodeEntity
-import com.example.data.local.KnowledgeEdgeEntity
 import com.example.data.local.SmsRecordEntity
-import com.example.data.local.RembrandtRepository
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -212,54 +207,6 @@ fun PetrichorCommandCentreScreen(
             SummaryCard("Unsettled splits", "${unsettled.size} split(s) not marked settled", "Who do I still need to settle up with?", onAskPetrichor)
             SummaryCard("Transaction SMS", "${transactionSms.size} transaction message(s) captured", "Summarise my recent transaction messages", onAskPetrichor)
             Text("Totals use recorded expense splits only. Transaction SMS are counted separately to avoid double-counting; recurring-payment detection and bank reconciliation are not yet implemented.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        item {
-            SectionHeading("Verified meeting & event history")
-            Text("Events from messages are suggestions until you confirm them. Review the source before treating a date as a commitment.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        items(events.take(12), key = { it.id }) { event ->
-            Card {
-                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                    Text(event.title, style = MaterialTheme.typography.titleMedium)
-                    Text(event.details.take(240), style = MaterialTheme.typography.bodyMedium)
-                    Text("Status: ${event.status} · confidence ${(event.confidence * 100).toInt()}%", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        androidx.compose.material3.TextButton(onClick = { onConfirmEvent(event.id, "CONFIRMED") }) { Text("Confirm") }
-                        androidx.compose.material3.TextButton(onClick = { onConfirmEvent(event.id, "DISMISSED") }) { Text("Dismiss") }
-                        if (event.status == "CONFIRMED") androidx.compose.material3.TextButton(onClick = { onConfirmEvent(event.id, "COMPLETED") }) { Text("Completed") }
-                    }
-                }
-            }
-        }
-        item {
-            SectionHeading("Recurring payments")
-            Text("Detected from repeated debit SMS with similar payees, amounts and intervals. Confirm before relying on the estimate.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        items(recurringPayments, key = { it.id }) { payment ->
-            Card {
-                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    Text(payment.payee, style = MaterialTheme.typography.titleMedium)
-                    Text("₹${"%.2f".format(Locale.ROOT, payment.typicalAmount)} · ${payment.cadence.lowercase(Locale.ROOT)} · ${payment.occurrenceCount} payments", style = MaterialTheme.typography.bodyMedium)
-                    Text("Estimated next payment: ${SimpleDateFormat("d MMM yyyy", Locale.getDefault()).format(Date(payment.nextExpectedAt ?: payment.lastPaidAt))}", style = MaterialTheme.typography.bodySmall)
-                    androidx.compose.material3.TextButton(onClick = { onConfirmRecurring(payment.id, !payment.isConfirmed) }) { Text(if (payment.isConfirmed) "Confirmed · tap to undo" else "Confirm recurring payment") }
-                }
-            }
-        }
-        item {
-            SectionHeading("Weekly financial report")
-            androidx.compose.material3.TextButton(onClick = onRefreshWeekly) { Text("Generate last 7 days report") }
-            if (weeklyReport != null) {
-                Text("Debits ₹${"%.2f".format(Locale.ROOT, weeklyReport.totalDebits)} · Credits ₹${"%.2f".format(Locale.ROOT, weeklyReport.totalCredits)} · ${weeklyReport.transactionCount} transactions", style = MaterialTheme.typography.bodyMedium)
-                weeklyReport.byPayee.forEach { (payee, amount) ->
-                    Text("$payee — ₹${"%.2f".format(Locale.ROOT, amount)}", style = MaterialTheme.typography.bodySmall)
-                }
-                Text("Based on captured transaction SMS only; missing SMS or cash/card transactions will not appear.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            }
-        }
-        item {
-            SectionHeading("Knowledge graph")
-            Text("${knowledgeNodes.size} nodes · ${knowledgeEdges.size} relationships", style = MaterialTheme.typography.bodyMedium)
-            androidx.compose.material3.TextButton(onClick = { onAskPetrichor("Rebuild my personal knowledge graph and summarise the connections.") }) { Text("Ask Petrichor to rebuild and explain") }
         }
         item {
             SectionHeading("Email")
