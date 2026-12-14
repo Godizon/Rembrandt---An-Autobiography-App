@@ -316,6 +316,9 @@ interface PetrichorEventDao {
     @Query("SELECT * FROM petrichor_events ORDER BY COALESCE(startAt, createdAt) ASC")
     fun observeEvents(): Flow<List<PetrichorEventEntity>>
 
+    @Query("SELECT * FROM petrichor_events ORDER BY COALESCE(startAt, createdAt) ASC")
+    suspend fun getAllEvents(): List<PetrichorEventEntity>
+
     @Query("SELECT * FROM petrichor_events WHERE startAt >= :from AND startAt < :until ORDER BY startAt ASC")
     suspend fun getEventsBetween(from: Long, until: Long): List<PetrichorEventEntity>
 
@@ -336,6 +339,9 @@ interface PetrichorEventDao {
 interface RecurringPaymentDao {
     @Query("SELECT * FROM recurring_payments ORDER BY confidence DESC, payee ASC")
     fun observeAll(): Flow<List<RecurringPaymentEntity>>
+
+    @Query("SELECT * FROM recurring_payments ORDER BY confidence DESC, payee ASC")
+    suspend fun getAll(): List<RecurringPaymentEntity>
 
     @Query("SELECT * FROM recurring_payments WHERE normalizedPayee = :key LIMIT 1")
     suspend fun findByPayee(key: String): RecurringPaymentEntity?
