@@ -50,7 +50,7 @@ object GeofenceManager {
                         task.radiusMeters.coerceIn(100f, 1000f)
                     )
                     .setExpirationDuration(Geofence.NEVER_EXPIRE)
-                    .setTransitionTypes(Geofence.GEOFENCE_TRANSITION_ENTER)
+                    .setTransitionTypes(Geofence.GEOFENCE_TRANSITION_ENTER or Geofence.GEOFENCE_TRANSITION_EXIT)
                     .build()
             }
 
@@ -70,7 +70,8 @@ class GeofenceBroadcastReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val event = GeofencingEvent.fromIntent(intent) ?: return
         if (event.hasError()) return
-        if (event.geofenceTransition != Geofence.GEOFENCE_TRANSITION_ENTER) return
+        if (event.geofenceTransition != Geofence.GEOFENCE_TRANSITION_ENTER && event.geofenceTransition != Geofence.GEOFENCE_TRANSITION_EXIT) return
+        val isExit = event.geofenceTransition == Geofence.GEOFENCE_TRANSITION_EXIT
 
         val triggeredIds = event.triggeringGeofences?.map { it.requestId }.orEmpty()
         if (triggeredIds.isEmpty()) return
@@ -83,6 +84,8 @@ class GeofenceBroadcastReceiver : BroadcastReceiver() {
                 triggeredIds.forEach { taskId ->
                     val task = repo.getPlaceTaskById(taskId) ?: return@forEach
                     if (!task.isActive) return@forEach
+                    // Each place task can trigger on arrival or departure. Ignore the other edge.
+                    if (task.triggerOnExit != isExit) return@forEach
                     val last = task.lastTriggeredAt ?: 0L
                     // 30-minute cooldown prevents rapid duplicate triggers
                     if (now - last < 30 * 60_000L) return@forEach
