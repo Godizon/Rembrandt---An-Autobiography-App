@@ -864,14 +864,22 @@ private fun AddWatchRuleDialog(
                 }
                 Text("Remind if unreplied after", style = MaterialTheme.typography.titleSmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    listOf(5, 10, 15, 30).forEach { mins ->
+                    listOf(1, 5, 10, 15, 30, 60, 120).forEach { mins ->
                         FilterChip(
                             selected = delayMinutes == mins,
                             onClick = { delayMinutes = mins },
-                            label = { Text("${mins}m") }
+                            label = { Text(if (mins >= 60) "${mins / 60}h" else "${mins}m") }
                         )
                     }
                 }
+                OutlinedTextField(
+                    value = delayMinutes.toString(),
+                    onValueChange = { raw -> raw.toIntOrNull()?.let { delayMinutes = it.coerceIn(1, 10080) } },
+                    label = { Text("Custom minutes (1–10080)") },
+                    supportingText = { Text("Set any delay from 1 minute to 7 days.") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
                 Text("Alert Style", style = MaterialTheme.typography.titleSmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     DeliveryMode.entries.forEach { mode ->
