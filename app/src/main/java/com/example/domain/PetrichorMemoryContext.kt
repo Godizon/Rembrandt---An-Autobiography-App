@@ -232,12 +232,16 @@ object PetrichorMemoryContext {
     }
 
     fun buildPrompt(userMessage: String, memoryBrief: String): String {
+        // Keep retrieval context bounded for smaller mobile context windows. The newest
+        // user request is always preserved even when the memory brief is unusually large.
+        val boundedMemory = memoryBrief.take(3_600)
+        val boundedRequest = userMessage.take(700)
         return """
 [PERSONAL ON-DEVICE MEMORY CONTEXT]
-$memoryBrief
+$boundedMemory
 
 [USER REQUEST]
-$userMessage
+$boundedRequest
 """.trim()
     }
 
