@@ -263,13 +263,45 @@ class RembrandtViewModel @JvmOverloads constructor(
         repository.observeAllPeople()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    val knowledgeNodes: StateFlow<List<com.example.data.local.KnowledgeNodeEntity>> =
+        repository.observeKnowledgeNodes().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val knowledgeEdges: StateFlow<List<com.example.data.local.KnowledgeEdgeEntity>> =
+        repository.observeKnowledgeEdges().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val petrichorEvents: StateFlow<List<com.example.data.local.PetrichorEventEntity>> =
+        repository.observePetrichorEvents().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val recurringPayments: StateFlow<List<com.example.data.local.RecurringPaymentEntity>> =
+        repository.observeRecurringPayments().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     init {
         refreshPermissions()
         viewModelScope.launch {
             val s = RembrandtPreferences(appContext).currentSettings()
             EveningDigestReceiver.scheduleDaily(appContext, s.eveningDigestHour, s.eveningDigestMinute)
             GeofenceManager.syncGeofences(appContext)
+            repository.rebuildKnowledgeGraph()
+            repository.refreshRecurringPayments()
         }
+    }
+
+    fun refreshPetrichorInsights() {
+        viewModelScope.launch {
+            repository.rebuildKnowledgeGraph()
+            repository.refreshRecurringPayments()
+        }
+    }
+
+    fun confirmEvent(event: com.example.data.local.PetrichorEventEntity) {
+        viewModelScope.launch {
+            repository.savePetrichorEvent(event.copy(status = "CONFIRMED", updatedAt = System.currentTimeMillis()))
+        }
+    }
+
+    fun dismissEvent(id: String) {
+        viewModelScope.launch { repository.updatePetrichorEventStatus(id, "DISMISSED") }
+    }
+
+    fun confirmRecurringPayment(id: String, confirmed: Boolean) {
+        viewModelScope.launch { repository.confirmRecurringPayment(id, confirmed) }
     }
 
     fun refreshPermissions() {
