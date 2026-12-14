@@ -42,6 +42,66 @@ class RembrandtRepository(
         }
     }
 
+    suspend fun refreshPetrichorInsights() = withContext(Dispatchers.IO) {
+        val since = System.currentTimeMillis() - 180L * 86_400_000L
+        val notifications = db.notificationDao().getRecentNotifications(since)
+        notifications.forEach { signal ->
+            val candidate = com.example.domain.ProactiveMessageDetector.detect(signal.contentText, signal.timestamp)
+                ?: return@forEach
+            val existing = db.petrichorEventDao().findBySourceId(signal.id)
+            if (existing == null) {
+                db.petrichorEventDao().upsert(
+                    PetrichorEventEntity(
+                        title = candidate.eventTitle,
+                        details = candidate.messageText,
+                        startAt = candidate.reminderAtMillis,
+                        sourceApp = signal.appLabel,
+                        sourceId = signal.id,
+                        status = "SUGGESTED",
+                        confidence = 0.55f
+                    )
+                )
+            }
+        }
+        val payments = com.example.domain.PetrichorFinanceAnalyzer.detectRecurringPayments(
+            db.smsDao().getAllSms()
+        )
+        payments.forEach { payment ->
+            val old = db.recurringPaymentDao().findByNormalizedPayee(payment.normalizedPayee)
+            db.recurringPaymentDao().upsert(
+                if (old?.isConfirmed == true) payment.copy(id = old.id, isConfirmed = true) else payment.copy(id = old?.id ?: payment.id)
+            )
+        }
+    }
+
+    suspend fun buildWeeklyFinancialReport(now: Long = System.currentTimeMillis()): String = withContext(Dispatchers.IO) {
+        val from = now - 7L * 86_400_000L
+        val expenses = db.expenseSplitDao().getAllExpenses().filter { it.createdAt in from..now }
+        val sms = db.smsDao().getAllSms().filter { it.timestamp in from..now && it.category == "TRANSACTION" }
+        val debits = sms.filter { it.direction == "DEBIT" }.sumOf { it.amount ?: 0.0 }
+        val credits = sms.filter { it.direction == "CREDIT" }.sumOf { it.amount ?: 0.0 }
+        val splitTotal = expenses.sumOf { it.totalAmount }
+        val unsettled = expenses.filterNot { it.isSettled }
+        val topMerchants = sms.filter { it.direction == "DEBIT" }
+            .groupBy { it.merchant?.takeIf(String::isNotBlank) ?: it.address }
+            .mapValues { (_, rows) -> rows.sumOf { it.amount ?: 0.0 } }
+            .entries.sortedByDescending { it.value }.take(5)
+        buildString {
+            appendLine("Weekly financial report")
+            appendLine("Period: last 7 days")
+            appendLine("Recorded debit transactions: ₹${"%.2f".format(java.util.Locale.ROOT, debits)}")
+            appendLine("Recorded credit transactions: ₹${"%.2f".format(java.util.Locale.ROOT, credits)}")
+            appendLine("Expense splits recorded: ₹${"%.2f".format(java.util.Locale.ROOT, splitTotal)}")
+            appendLine("Unsettled splits: ${unsettled.size} (₹${"%.2f".format(java.util.Locale.ROOT, unsettled.sumOf { it.totalAmount })})")
+            appendLine("Transaction SMS analysed: ${sms.size}")
+            if (topMerchants.isNotEmpty()) {
+                appendLine("Top debit payees:")
+                topMerchants.forEach { appendLine("- ${it.key}: ₹${"%.2f".format(java.util.Locale.ROOT, it.value)}") }
+            }
+            appendLine("Note: SMS totals and expense splits are shown separately and must not be added together; SMS may overlap with manually recorded splits.")
+        }
+    }
+
     suspend fun rebuildKnowledgeGraph() = withContext(Dispatchers.IO) {
         val graph = db.knowledgeGraphDao()
         val people = db.knownPersonDao().getAllPeople()
