@@ -24,6 +24,8 @@ class RembrandtRepository(
     fun observeKnowledgeEdges(): Flow<List<KnowledgeEdgeEntity>> = db.knowledgeGraphDao().observeEdges()
     fun observePetrichorEvents(): Flow<List<PetrichorEventEntity>> = db.petrichorEventDao().observeEvents()
     fun observeRecurringPayments(): Flow<List<RecurringPaymentEntity>> = db.recurringPaymentDao().observeAll()
+    fun observeSmartInbox(): Flow<List<MessageInsightEntity>> = db.messageInsightDao().observeAll()
+    fun observeSmartInboxCategory(category: SmartInboxCategory): Flow<List<MessageInsightEntity>> = db.messageInsightDao().observeByCategory(category.name)
 
     suspend fun savePetrichorEvent(event: PetrichorEventEntity) = withContext(Dispatchers.IO) {
         db.petrichorEventDao().upsert(event)
@@ -351,9 +353,20 @@ class RembrandtRepository(
         db.memoryDao().deleteMemoryById(id)
     }
 
+    suspend fun updateMessageInsightStatus(id: String, status: String) = withContext(Dispatchers.IO) {
+        db.messageInsightDao().updateStatus(id, status)
+    }
+
+    suspend fun getOpenCommitments(): List<MessageInsightEntity> = withContext(Dispatchers.IO) {
+        db.messageInsightDao().getOpenCommitments()
+    }
+
     suspend fun insertCapturedNotification(notification: CapturedNotificationEntity) =
         withContext(Dispatchers.IO) {
             db.notificationDao().insertNotification(notification)
+            if (notification.category == NotificationCategory.MESSAGE.name || notification.category == NotificationCategory.EMAIL.name) {
+                db.messageInsightDao().upsert(com.example.domain.SmartInboxAnalyzer.analyze(notification))
+            }
             val candidate = PetrichorIntelligence.eventCandidate(notification)
             if (candidate != null) {
                 val eventId = "signal-event:${notification.id}"
@@ -398,6 +411,11 @@ class RembrandtRepository(
             timestamp = timestamp,
             dayKey = dayKey
         )
+        db.notificationDao().getNotificationById(id)?.let { updated ->
+            if (updated.category == NotificationCategory.MESSAGE.name || updated.category == NotificationCategory.EMAIL.name) {
+                db.messageInsightDao().upsert(com.example.domain.SmartInboxAnalyzer.analyze(updated))
+            }
+        }
     }
 
     suspend fun getCapturedSignalsSince(sinceMillis: Long): List<CapturedNotificationEntity> =
