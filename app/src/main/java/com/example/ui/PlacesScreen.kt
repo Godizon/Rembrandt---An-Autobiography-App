@@ -111,7 +111,7 @@ fun PlacesScreen(
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Place Reminders", style = MaterialTheme.typography.displaySmall)
                     Text(
-                        text = "Search actual map spots, shops, or landmarks to trigger overlay reminders or alarms when you arrive.",
+                        text = "Search actual map spots, shops, or landmarks to trigger overlay reminders or alarms when you arrive or leave.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -225,7 +225,7 @@ private fun PlaceTaskCard(
                     Column {
                         Text(task.title, style = MaterialTheme.typography.titleMedium)
                         Text(
-                            text = "${task.placeName} · ${task.radiusMeters.toInt()}m · $modeLabel",
+                            text = "${task.placeName} · ${task.radiusMeters.toInt()}m · ${if (task.triggerOnExit) "On departure" else "On arrival"} · $modeLabel",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
