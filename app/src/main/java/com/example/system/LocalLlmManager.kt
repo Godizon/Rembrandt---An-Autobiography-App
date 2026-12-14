@@ -278,6 +278,7 @@ class LocalLlmManager(private val appContext: Context) {
                         onTokenChunk(accumulated.toString())
                     }
                 }
+                _status.update { it.copy(errorMessage = null) }
                 onCompleted(Result.success(accumulated.toString().trim()))
             } catch (e: CancellationException) {
                 throw e
