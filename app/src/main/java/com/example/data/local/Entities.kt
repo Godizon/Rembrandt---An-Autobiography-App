@@ -202,7 +202,8 @@ data class PlaceTaskEntity(
     val deliveryMode: String = DeliveryMode.OVERLAY.name,
     val isActive: Boolean = true,
     val lastTriggeredAt: Long? = null,
-    val createdAt: Long = System.currentTimeMillis()
+    val createdAt: Long = System.currentTimeMillis(),
+    val triggerOnExit: Boolean = false
 )
 
 enum class SmsCategory(val label: String) {
