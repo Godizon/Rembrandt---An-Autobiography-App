@@ -382,3 +382,59 @@ fun formatDayHeader(dayKey: String): String {
         dayKey
     }
 }
+
+
+@Entity(tableName = "knowledge_nodes", indices = [Index("kind"), Index("normalizedName")])
+data class KnowledgeNodeEntity(
+    @PrimaryKey val id: String = UUID.randomUUID().toString(),
+    val kind: String,
+    val name: String,
+    val normalizedName: String,
+    val description: String = "",
+    val sourceId: String? = null,
+    val confidence: Float = 1f,
+    val updatedAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "knowledge_edges", indices = [Index("fromNodeId"), Index("toNodeId"), Index("relation")])
+data class KnowledgeEdgeEntity(
+    @PrimaryKey val id: String = UUID.randomUUID().toString(),
+    val fromNodeId: String,
+    val toNodeId: String,
+    val relation: String,
+    val evidence: String = "",
+    val confidence: Float = 1f,
+    val createdAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "petrichor_events", indices = [Index("startAt"), Index("status"), Index("sourceId")])
+data class PetrichorEventEntity(
+    @PrimaryKey val id: String = UUID.randomUUID().toString(),
+    val title: String,
+    val details: String = "",
+    val startAt: Long? = null,
+    val endAt: Long? = null,
+    val placeName: String? = null,
+    val sourceApp: String = "",
+    val sourceId: String = "",
+    val status: String = "SUGGESTED",
+    val confidence: Float = 0.5f,
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis()
+)
+
+@Entity(tableName = "recurring_payments", indices = [Index("normalizedPayee"), Index("nextExpectedAt")])
+data class RecurringPaymentEntity(
+    @PrimaryKey val id: String = UUID.randomUUID().toString(),
+    val payee: String,
+    val normalizedPayee: String,
+    val typicalAmount: Double,
+    val currency: String = "INR",
+    val cadence: String,
+    val occurrenceCount: Int,
+    val lastPaidAt: Long,
+    val nextExpectedAt: Long? = null,
+    val confidence: Float = 0.5f,
+    val isConfirmed: Boolean = false,
+    val updatedAt: Long = System.currentTimeMillis()
+)
