@@ -125,6 +125,8 @@
             android:name=".system.OverlayActionReceiver"
             android:exported="false" />
 
+        <receiver android:name=".system.WeeklyFinancialReportReceiver" android:exported="false" />
+
         <receiver
             android:name=".system.BootReceiver"
             android:exported="true">
