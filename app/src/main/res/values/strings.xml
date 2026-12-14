@@ -1,6 +1,7 @@
 <resources>
     <string name="app_name">Rembrandt</string>
     <string name="notification_listener_label">Rembrandt Memory Reader</string>
+    <string name="tab_command">Today</string>
     <string name="tab_timeline">Timeline</string>
     <string name="tab_inbox">Inbox</string>
     <string name="tab_watchers">Watchers</string>
