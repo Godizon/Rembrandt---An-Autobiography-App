@@ -101,11 +101,13 @@ class RembrandtRepository(
             }
         }
         signals.forEach { signal ->
-            val body = (signal.senderOrTitle + " " + signal.contentText).lowercase()
-            people.filter { person -> person.displayName.isNotBlank() && body.contains(person.displayName.lowercase()) }.forEach { person ->
-                val signalId = "signal:" + signal.id
-                graph.upsertNode(KnowledgeNodeEntity(id = signalId, kind = "CONVERSATION", name = signal.senderOrTitle, normalizedName = signalId, description = signal.contentText.take(500), sourceId = signal.id))
-                graph.upsertEdge(KnowledgeEdgeEntity(id = "person:${person.displayName.lowercase()}|$signalId", fromNodeId = "person:" + person.displayName.trim().lowercase(), toNodeId = signalId, relation = "APPEARED_IN", evidence = "Captured notification name match", confidence = 0.65f))
+            val signalId = "signal:" + signal.id
+            graph.upsertNode(KnowledgeNodeEntity(id = signalId, kind = "CONVERSATION", name = signal.senderOrTitle.ifBlank { signal.appLabel }, normalizedName = signalId, description = signal.contentText.take(500), sourceId = signal.id))
+            val searchable = (signal.senderOrTitle + " " + signal.contentText).lowercase()
+            people.filter { person ->
+                person.displayName.isNotBlank() && (signal.senderOrTitle.contains(person.displayName, true) || searchable.contains(person.displayName.lowercase()) || person.nicknameList().any { it.isNotBlank() && searchable.contains(it.lowercase()) })
+            }.forEach { person ->
+                graph.upsertEdge(KnowledgeEdgeEntity(id = "person:" + person.id + "|signal:" + signal.id, fromNodeId = "person:" + person.displayName.trim().lowercase(), toNodeId = signalId, relation = "PARTICIPATED_IN", evidence = "Sender or message text matched known person", confidence = 0.75f))
             }
         }
         db.petrichorEventDao().getAllEvents().forEach { event ->
