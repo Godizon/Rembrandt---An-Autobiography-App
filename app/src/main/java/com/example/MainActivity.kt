@@ -170,6 +170,7 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
                 viewModel.refreshPermissions()
                 viewModel.autoHealNotificationListener()
                 viewModel.rescanActiveNotifications()
+                viewModel.refreshPetrichorInsights()
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
