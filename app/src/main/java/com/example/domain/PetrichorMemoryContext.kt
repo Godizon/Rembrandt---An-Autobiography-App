@@ -32,6 +32,15 @@ object PetrichorMemoryContext {
 
     val presets: List<LocalModelPreset> = listOf(
         LocalModelPreset(
+            id = "qwen3_5_4b_mixed_int4",
+            name = "Qwen3.5 4B (Mixed INT4)",
+            fileName = "Qwen3.5-4B_mixed_int4.litertlm",
+            downloadUrl = "https://huggingface.co/litert-community/Qwen3.5-4B/resolve/main/Qwen3.5-4B_mixed_int4.litertlm",
+            sizeLabel = "~2.75 GB",
+            minimumBytes = 2_500L * 1024L * 1024L,
+            summary = "Primary Petrichor model: stronger reasoning and instruction following in a LiteRT-LM INT4 artifact. On 8 GB RAM this is memory-intensive; use GPU + CPU fallback and keep Qwen3 0.6B as the low-memory fallback."
+        ),
+        LocalModelPreset(
             id = "qwen3_0_6b",
             name = "Qwen3 0.6B",
             fileName = "Qwen3-0.6B.litertlm",
@@ -47,7 +56,7 @@ object PetrichorMemoryContext {
             downloadUrl = "https://huggingface.co/litert-community/gemma-4-E2B-it-litert-lm/resolve/main/gemma-4-E2B-it.litertlm",
             sizeLabel = "~2.6 GB",
             minimumBytes = 1_500L * 1024L * 1024L,
-            summary = "Higher-capability conversational model. Best for phones with 8 GB+ RAM and plenty of storage."
+            summary = "Larger experimental option. On an 8 GB phone it may leave less memory for Rembrandt and other apps; prefer Qwen3 1.7B INT4 first."
         )
     )
 

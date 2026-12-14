@@ -295,7 +295,7 @@ fun PetrichorScreen(
                             )
                             Text(
                                 text = if (llmStatus.installedModels.isEmpty()) {
-                                    "Download Qwen3 0.6B (~614 MB) or Gemma 4 E2B — runs 100% on your phone's processor with zero cloud."
+                                    "Selected primary model: Qwen3.5 4B Mixed INT4 (~2.75 GB). Runs locally with the existing LiteRT-LM engine."
                                 } else {
                                     "Tap to load ${llmStatus.installedModels.first().displayName} into on-device memory."
                                 },
@@ -681,6 +681,7 @@ private fun LocalModelManagerSheet(
 
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             Text("Recommended Free Open-Weight Models", style = MaterialTheme.typography.titleMedium)
+            Text("Qwen3.5 4B Mixed INT4 is the selected primary model. It is memory-intensive on an 8 GB phone; keep GPU + CPU fallback enabled and use Qwen3 0.6B if memory pressure or load failures occur.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
 
             PetrichorMemoryContext.presets.forEach { preset ->
                 val installed = status.installedModels.firstOrNull { it.fileName == preset.fileName }
