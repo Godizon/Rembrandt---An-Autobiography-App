@@ -839,7 +839,7 @@ private fun startLocalEnglishRecognition(
                 onListening(false)
                 val message = when (error) {
                     13 -> "Offline English speech data isn't installed or ready. Download English offline speech recognition in your phone's system speech settings, then retry."
-                    12 -> "This speech service doesn't support English (US). Choose an English language pack in system speech settings."
+                    12 -> "This speech service doesn't support English (India). Choose the English (India) language pack in system speech settings."
                     9 -> "Microphone permission is missing. Allow microphone access and retry."
                     8 -> "Speech recognition is busy. Wait a moment and retry."
                     6, 7 -> "I couldn't hear clear speech. Try again in a quieter place."
