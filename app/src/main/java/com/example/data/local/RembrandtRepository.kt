@@ -55,6 +55,9 @@ class RembrandtRepository(
         val since = System.currentTimeMillis() - 180L * 86_400_000L
         val notifications = db.notificationDao().getRecentNotifications(since)
         notifications.forEach { signal ->
+            if (signal.category == NotificationCategory.MESSAGE.name || signal.category == NotificationCategory.EMAIL.name) {
+                db.messageInsightDao().upsert(com.example.domain.SmartInboxAnalyzer.analyze(signal))
+            }
             val candidate = com.example.domain.ProactiveMessageDetector.detect(signal.contentText, signal.timestamp)
                 ?: return@forEach
             val existing = db.petrichorEventDao().findBySourceId(signal.id)
