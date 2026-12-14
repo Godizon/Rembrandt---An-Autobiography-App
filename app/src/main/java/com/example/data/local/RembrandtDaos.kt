@@ -337,6 +337,9 @@ interface RecurringPaymentDao {
     @Query("SELECT * FROM recurring_payments ORDER BY confidence DESC, payee ASC")
     fun observeAll(): Flow<List<RecurringPaymentEntity>>
 
+    @Query("SELECT * FROM recurring_payments WHERE normalizedPayee = :key LIMIT 1")
+    suspend fun findByPayee(key: String): RecurringPaymentEntity?
+
     @Query("SELECT * FROM recurring_payments WHERE normalizedPayee = :normalizedPayee LIMIT 1")
     suspend fun findByNormalizedPayee(normalizedPayee: String): RecurringPaymentEntity?
 
