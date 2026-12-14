@@ -108,6 +108,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         AlertDispatcher.ensureChannels(this)
+        com.example.system.MorningBriefingReceiver.scheduleNext(this)
         handleIncomingIntent(intent)
 
         setContent {
