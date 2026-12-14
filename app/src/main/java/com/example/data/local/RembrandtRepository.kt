@@ -391,6 +391,12 @@ class RembrandtRepository(
         db.messageInsightDao().getOpenCommitments()
     }
 
+    suspend fun getUpcomingPetrichorEvents(from: Long, until: Long): List<PetrichorEventEntity> =
+        withContext(Dispatchers.IO) { db.petrichorEventDao().getEventsBetween(from, until) }
+
+    suspend fun getRecurringPaymentCandidates(): List<RecurringPaymentEntity> =
+        withContext(Dispatchers.IO) { db.recurringPaymentDao().getAll() }
+
     suspend fun insertCapturedNotification(notification: CapturedNotificationEntity) =
         withContext(Dispatchers.IO) {
             db.notificationDao().insertNotification(notification)
