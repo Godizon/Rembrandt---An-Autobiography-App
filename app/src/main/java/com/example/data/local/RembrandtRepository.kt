@@ -40,7 +40,7 @@ class RembrandtRepository(
         val people = db.knownPersonDao().getAllPeople()
         val memories = db.memoryDao().getAllMemories()
         val places = db.placeTaskDao().getAllPlaceTasks()
-        val signals = db.notificationDao().getRecentNotifications(System.currentTimeMillis() - 90L * 86_400_000L)
+        val signals = db.notificationDao().getCapturedSignalsSince(System.currentTimeMillis() - 90L * 86_400_000L)
         people.forEach { person ->
             val nodeId = "person:" + person.displayName.trim().lowercase()
             graph.upsertNode(KnowledgeNodeEntity(id = nodeId, kind = "PERSON", name = person.displayName, normalizedName = person.displayName.trim().lowercase(), description = person.relationshipOrNote, sourceId = person.id))
