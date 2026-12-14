@@ -108,6 +108,7 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         AlertDispatcher.ensureChannels(this)
+        com.example.system.MorningBriefingReceiver.scheduleNext(this)
         handleIncomingIntent(intent)
 
         setContent {
@@ -226,6 +227,7 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
     val knowledgeEdges by viewModel.knowledgeEdges.collectAsStateWithLifecycle()
     val petrichorEvents by viewModel.petrichorEvents.collectAsStateWithLifecycle()
     val recurringPayments by viewModel.recurringPayments.collectAsStateWithLifecycle()
+    val smartInbox by viewModel.smartInbox.collectAsStateWithLifecycle()
     val weeklyFinancialReport by viewModel.weeklyFinancialReport.collectAsStateWithLifecycle()
 
     var showCaptureSheet by remember { mutableStateOf(false) }
@@ -419,6 +421,8 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
                             recurringPayments = recurringPayments,
                             graphNodes = knowledgeNodes,
                             graphEdges = knowledgeEdges,
+                            smartInbox = smartInbox,
+                            onUpdateCommitment = viewModel::updateCommitmentStatus,
                             onConfirmEvent = viewModel::confirmEvent,
                             onDismissEvent = viewModel::dismissEvent,
                             onConfirmRecurring = viewModel::confirmRecurringPayment,

@@ -120,6 +120,9 @@
         <receiver
             android:name=".system.EveningDigestReceiver"
             android:exported="false" />
+        <receiver
+            android:name=".system.MorningBriefingReceiver"
+            android:exported="false" />
 
         <receiver
             android:name=".system.OverlayActionReceiver"

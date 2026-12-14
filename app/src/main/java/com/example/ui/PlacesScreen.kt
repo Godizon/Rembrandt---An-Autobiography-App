@@ -86,7 +86,8 @@ fun PlacesScreen(
         lat: Double,
         lng: Double,
         radius: Float,
-        mode: DeliveryMode
+        mode: DeliveryMode,
+        triggerOnExit: Boolean
     ) -> Unit,
     onToggleChecklistItem: (taskId: String, itemId: String) -> Unit,
     onToggleActive: (String, Boolean) -> Unit,
@@ -110,7 +111,7 @@ fun PlacesScreen(
                 Column(modifier = Modifier.weight(1f)) {
                     Text("Place Reminders", style = MaterialTheme.typography.displaySmall)
                     Text(
-                        text = "Search actual map spots, shops, or landmarks to trigger overlay reminders or alarms when you arrive.",
+                        text = "Search actual map spots, shops, or landmarks to trigger overlay reminders or alarms when you arrive or leave.",
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -176,8 +177,8 @@ fun PlacesScreen(
             isFetchingLocation = isFetchingLocation,
             onFetchLocation = onFetchLocation,
             onDismiss = { showAddDialog = false },
-            onSave = { place, title, items, lat, lng, radius, mode ->
-                onAddPlaceTask(place, title, items, lat, lng, radius, mode)
+            onSave = { place, title, items, lat, lng, radius, mode, triggerOnExit ->
+                onAddPlaceTask(place, title, items, lat, lng, radius, mode, triggerOnExit)
                 showAddDialog = false
             }
         )
@@ -224,7 +225,7 @@ private fun PlaceTaskCard(
                     Column {
                         Text(task.title, style = MaterialTheme.typography.titleMedium)
                         Text(
-                            text = "${task.placeName} · ${task.radiusMeters.toInt()}m · $modeLabel",
+                            text = "${task.placeName} · ${task.radiusMeters.toInt()}m · ${if (task.triggerOnExit) "On departure" else "On arrival"} · $modeLabel",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -298,7 +299,7 @@ private fun AddPlaceTaskDialog(
     isFetchingLocation: Boolean,
     onFetchLocation: () -> Unit,
     onDismiss: () -> Unit,
-    onSave: (String, String, List<String>, Double, Double, Float, DeliveryMode) -> Unit
+    onSave: (String, String, List<String>, Double, Double, Float, DeliveryMode, Boolean) -> Unit
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -319,6 +320,7 @@ private fun AddPlaceTaskDialog(
     }
     var radius by remember { mutableFloatStateOf(200f) }
     var deliveryMode by remember { mutableStateOf(DeliveryMode.OVERLAY) }
+    var triggerOnExit by remember { mutableStateOf(false) }
 
     val locLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -538,7 +540,7 @@ private fun AddPlaceTaskDialog(
                     steps = 7
                 )
 
-                Text("Alert Style on Arrival", style = MaterialTheme.typography.titleSmall)
+                Text(if (triggerOnExit) "Alert Style on Departure" else "Alert Style on Arrival", style = MaterialTheme.typography.titleSmall)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                     DeliveryMode.entries.forEach { mode ->
                         FilterChip(
@@ -548,6 +550,13 @@ private fun AddPlaceTaskDialog(
                         )
                     }
                 }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Trigger when I leave this place", style = MaterialTheme.typography.bodyMedium)
+                        Text("Useful for reminders like calling someone after work.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    }
+                    Switch(checked = triggerOnExit, onCheckedChange = { triggerOnExit = it })
+                }
             }
         },
         confirmButton = {
@@ -556,7 +565,7 @@ private fun AddPlaceTaskDialog(
                     val lat = latText.toDoubleOrNull() ?: currentPlace?.latitude ?: 12.9716
                     val lng = lngText.toDoubleOrNull() ?: currentPlace?.longitude ?: 77.5946
                     val items = itemsText.split(',', '\n').map { it.trim() }.filter { it.isNotBlank() }
-                    onSave(placeName, title, items, lat, lng, radius, deliveryMode)
+                    onSave(placeName, title, items, lat, lng, radius, deliveryMode, triggerOnExit)
                 },
                 enabled = placeName.isNotBlank() && title.isNotBlank()
             ) {

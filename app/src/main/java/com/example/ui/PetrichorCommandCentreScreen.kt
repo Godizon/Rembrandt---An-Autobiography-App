@@ -26,6 +26,8 @@ import com.example.data.local.PetrichorEventEntity
 import com.example.data.local.RecurringPaymentEntity
 import com.example.data.local.KnowledgeNodeEntity
 import com.example.data.local.KnowledgeEdgeEntity
+import com.example.data.local.MessageInsightEntity
+import com.example.data.local.SmartInboxCategory
 import com.example.data.local.SmsRecordEntity
 import com.example.data.local.RembrandtRepository
 import java.text.SimpleDateFormat
@@ -46,6 +48,8 @@ fun PetrichorCommandCentreScreen(
     recurringPayments: List<RecurringPaymentEntity>,
     graphNodes: List<KnowledgeNodeEntity>,
     graphEdges: List<KnowledgeEdgeEntity>,
+    smartInbox: List<MessageInsightEntity>,
+    onUpdateCommitment: (String, String) -> Unit,
     onConfirmEvent: (PetrichorEventEntity) -> Unit,
     onDismissEvent: (String) -> Unit,
     onConfirmRecurring: (String, Boolean) -> Unit,
@@ -87,6 +91,27 @@ fun PetrichorCommandCentreScreen(
         item {
             SectionHeading("Conversation intelligence")
             Text("Messages are grouped by sender from captured notifications. A notification may be a thread summary, not a complete chat transcript.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        item {
+            SectionHeading("Smart inbox")
+            SmartInboxCategory.values().forEach { category ->
+                val count = smartInbox.count { it.category == category.name }
+                Text("${category.label}: $count", style = MaterialTheme.typography.bodyMedium)
+            }
+            Text("Triage is inferred from notification text. Check the original conversation before acting on a classification.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        items(smartInbox.filter { it.commitmentText != null && it.status == "OPEN" }.take(20), key = { "commitment:" + it.id }) { insight ->
+            Card {
+                Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text("Waiting on ${insight.sender}", style = MaterialTheme.typography.titleMedium)
+                    Text(insight.commitmentText.orEmpty(), style = MaterialTheme.typography.bodyMedium)
+                    Text("${insight.appLabel} · extracted from captured message · ${(insight.confidence * 100).toInt()}% confidence", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        TextButton(onClick = { onUpdateCommitment(insight.id, "COMPLETED") }) { Text("Completed") }
+                        TextButton(onClick = { onUpdateCommitment(insight.id, "DISMISSED") }) { Text("Dismiss") }
+                    }
+                }
+            }
         }
         items(grouped.toList(), key = { it.key }) { (sender, rows) ->
             Card {

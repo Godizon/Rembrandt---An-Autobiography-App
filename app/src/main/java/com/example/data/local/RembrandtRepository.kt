@@ -24,6 +24,8 @@ class RembrandtRepository(
     fun observeKnowledgeEdges(): Flow<List<KnowledgeEdgeEntity>> = db.knowledgeGraphDao().observeEdges()
     fun observePetrichorEvents(): Flow<List<PetrichorEventEntity>> = db.petrichorEventDao().observeEvents()
     fun observeRecurringPayments(): Flow<List<RecurringPaymentEntity>> = db.recurringPaymentDao().observeAll()
+    fun observeSmartInbox(): Flow<List<MessageInsightEntity>> = db.messageInsightDao().observeAll()
+    fun observeSmartInboxCategory(category: SmartInboxCategory): Flow<List<MessageInsightEntity>> = db.messageInsightDao().observeByCategory(category.name)
 
     suspend fun savePetrichorEvent(event: PetrichorEventEntity) = withContext(Dispatchers.IO) {
         db.petrichorEventDao().upsert(event)
@@ -53,6 +55,9 @@ class RembrandtRepository(
         val since = System.currentTimeMillis() - 180L * 86_400_000L
         val notifications = db.notificationDao().getRecentNotifications(since)
         notifications.forEach { signal ->
+            if (signal.category == NotificationCategory.MESSAGE.name || signal.category == NotificationCategory.EMAIL.name) {
+                db.messageInsightDao().upsert(com.example.domain.SmartInboxAnalyzer.analyze(signal))
+            }
             val candidate = com.example.domain.ProactiveMessageDetector.detect(signal.contentText, signal.timestamp)
                 ?: return@forEach
             val existing = db.petrichorEventDao().findBySourceId(signal.id)
@@ -120,6 +125,36 @@ class RembrandtRepository(
         db.recurringPaymentDao().getAll().forEach { payment ->
             val paymentNode = "payment:" + payment.id
             graph.upsertNode(KnowledgeNodeEntity(id = paymentNode, kind = "RECURRING_PAYMENT", name = payment.payee, normalizedName = paymentNode, description = payment.cadence + " · ₹" + payment.typicalAmount + " · " + payment.occurrenceCount + " transaction matches", sourceId = payment.id, confidence = payment.confidence))
+        }
+        db.messageInsightDao().getOpenCommitments().forEach { insight ->
+            val commitmentId = "commitment:" + insight.id
+            graph.upsertNode(
+                KnowledgeNodeEntity(
+                    id = commitmentId,
+                    kind = "COMMITMENT",
+                    name = insight.commitmentText ?: "Follow-up with ${insight.sender}",
+                    normalizedName = commitmentId,
+                    description = "${insight.appLabel} · ${insight.sender} · ${insight.status}",
+                    sourceId = insight.sourceNotificationId,
+                    confidence = insight.confidence
+                )
+            )
+            val person = people.firstOrNull { p ->
+                p.displayName.equals(insight.sender, true) ||
+                    p.nicknameList().any { it.equals(insight.sender, true) }
+            }
+            if (person != null) {
+                graph.upsertEdge(
+                    KnowledgeEdgeEntity(
+                        id = "person-commitment:${person.id}:${insight.id}",
+                        fromNodeId = "person:" + person.displayName.trim().lowercase(),
+                        toNodeId = commitmentId,
+                        relation = "OWES_FOLLOW_UP",
+                        evidence = insight.commitmentText.orEmpty(),
+                        confidence = insight.confidence
+                    )
+                )
+            }
         }
     }
     val settingsFlow: Flow<RembrandtSettings> = prefs.settingsFlow
@@ -351,9 +386,26 @@ class RembrandtRepository(
         db.memoryDao().deleteMemoryById(id)
     }
 
+    suspend fun updateMessageInsightStatus(id: String, status: String) = withContext(Dispatchers.IO) {
+        db.messageInsightDao().updateStatus(id, status)
+    }
+
+    suspend fun getOpenCommitments(): List<MessageInsightEntity> = withContext(Dispatchers.IO) {
+        db.messageInsightDao().getOpenCommitments()
+    }
+
+    suspend fun getUpcomingPetrichorEvents(from: Long, until: Long): List<PetrichorEventEntity> =
+        withContext(Dispatchers.IO) { db.petrichorEventDao().getEventsBetween(from, until) }
+
+    suspend fun getRecurringPaymentCandidates(): List<RecurringPaymentEntity> =
+        withContext(Dispatchers.IO) { db.recurringPaymentDao().getAll() }
+
     suspend fun insertCapturedNotification(notification: CapturedNotificationEntity) =
         withContext(Dispatchers.IO) {
             db.notificationDao().insertNotification(notification)
+            if (notification.category == NotificationCategory.MESSAGE.name || notification.category == NotificationCategory.EMAIL.name) {
+                db.messageInsightDao().upsert(com.example.domain.SmartInboxAnalyzer.analyze(notification))
+            }
             val candidate = PetrichorIntelligence.eventCandidate(notification)
             if (candidate != null) {
                 val eventId = "signal-event:${notification.id}"
@@ -398,6 +450,11 @@ class RembrandtRepository(
             timestamp = timestamp,
             dayKey = dayKey
         )
+        db.notificationDao().getNotificationById(id)?.let { updated ->
+            if (updated.category == NotificationCategory.MESSAGE.name || updated.category == NotificationCategory.EMAIL.name) {
+                db.messageInsightDao().upsert(com.example.domain.SmartInboxAnalyzer.analyze(updated))
+            }
+        }
     }
 
     suspend fun getCapturedSignalsSince(sinceMillis: Long): List<CapturedNotificationEntity> =
