@@ -1,6 +1,7 @@
 package com.example.ui
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.media.projection.MediaProjectionManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -96,7 +97,7 @@ fun VisionScreen(onAskPetrichor: (String) -> Unit = {}, modifier: Modifier = Mod
                     style = MaterialTheme.typography.bodySmall
                 )
                 if (recognizedText.isNotBlank()) {
-                    TextButton(onClick = VisionSessionState::clearText) {
+                    TextButton(onClick = { VisionSessionState.clearText() }) {
                         Text("Clear captured text")
                     }
                 }
