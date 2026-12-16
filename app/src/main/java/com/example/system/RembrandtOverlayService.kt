@@ -354,7 +354,7 @@ object OverlayWindowHost {
                         putExtra(PetrichorReminderPickerActivity.EXTRA_MESSAGE_TEXT, messageText)
                         putExtra(PetrichorReminderPickerActivity.EXTRA_SOURCE_ID, refId)
                         putExtra(PetrichorReminderPickerActivity.EXTRA_SOURCE_APP, subtitle.substringBefore(" · ").ifBlank { "Notification" })
-                        putExtra(PetrichorReminderPickerActivity.EXTRA_EVENT_TITLE, title)
+                        putExtra(PetrichorReminderPickerActivity.EXTRA_EVENT_TITLE, messageText.lineSequence().firstOrNull().orEmpty().take(120))
                         putExtra(PetrichorReminderPickerActivity.EXTRA_DETECTED_AT, reminderAt)
                     }
                     runCatching { ctx.startActivity(picker) }
