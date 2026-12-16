@@ -105,6 +105,13 @@
             android:name=".system.RembrandtOverlayService"
             android:exported="false" />
 
+        <activity
+            android:name=".system.PetrichorReminderPickerActivity"
+            android:exported="false"
+            android:excludeFromRecents="true"
+            android:noHistory="true"
+            android:theme="@android:style/Theme.Material.Light.Dialog.Alert" />
+
         <receiver
             android:name=".system.PetrichorReminderReceiver"
             android:exported="false" />
