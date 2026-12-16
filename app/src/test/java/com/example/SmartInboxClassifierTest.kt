@@ -51,6 +51,7 @@ class SmartInboxClassifierTest {
             ),
             CapturedNotificationEntity(
                 notificationKey = "thread-1",
+                category = NotificationCategory.MESSAGE.name,
                 senderOrTitle = "Maya Menon",
                 appLabel = "WhatsApp",
                 contentText = "Can you review it when I send it?",
