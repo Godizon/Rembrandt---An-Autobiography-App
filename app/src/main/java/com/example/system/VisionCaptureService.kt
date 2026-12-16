@@ -45,7 +45,7 @@ class VisionCaptureService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_STOP) {
-            releaseCapture()
+            releaseCapture(markStopped = true)
             stopSelf()
             return START_NOT_STICKY
         }
@@ -60,8 +60,14 @@ class VisionCaptureService : Service() {
             return START_NOT_STICKY
         }
 
-        startForegroundCompat()
-        startCapture(resultCode, resultData)
+        try {
+            startForegroundCompat()
+            startCapture(resultCode, resultData)
+        } catch (error: Exception) {
+            releaseCapture()
+            VisionSessionState.failed("Could not start Vision: ${error.message ?: "foreground service error"}.")
+            stopSelf()
+        }
         return START_NOT_STICKY
     }
 
@@ -111,17 +117,18 @@ class VisionCaptureService : Service() {
             val density = metrics.densityDpi
 
             workerThread = HandlerThread("RembrandtVisionOCR").apply { start() }
-            workerHandler = Handler(workerThread!!.looper)
+            val handler = Handler(workerThread!!.looper)
+            workerHandler = handler
             imageReader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 2)
-            imageReader?.setOnImageAvailableListener(::onImageAvailable, workerHandler)
+            imageReader?.setOnImageAvailableListener(::onImageAvailable, handler)
 
             projectionCallback = object : MediaProjection.Callback() {
                 override fun onStop() {
-                    releaseCapture()
+                    releaseCapture(markStopped = true)
                     stopSelf()
                 }
             }
-            projection?.registerCallback(projectionCallback!!, workerHandler)
+            projection?.registerCallback(projectionCallback!!, handler)
 
             virtualDisplay = projection?.createVirtualDisplay(
                 "RembrandtVision",
@@ -174,7 +181,7 @@ class VisionCaptureService : Service() {
                 VisionSessionState.updateText(result.text)
             }
             .addOnFailureListener {
-                VisionSessionState.failed("On-device text recognition failed: ${it.message ?: "unknown error"}.")
+                VisionSessionState.warning("On-device text recognition issue: ${it.message ?: "unknown error"}.")
             }
             .addOnCompleteListener {
                 bitmap.recycle()
@@ -200,7 +207,7 @@ class VisionCaptureService : Service() {
         }
     }
 
-    private fun releaseCapture() {
+    private fun releaseCapture(markStopped: Boolean = false) {
         if (!isReleasing.compareAndSet(false, true)) return
         try {
             projectionCallback?.let { callback -> projection?.unregisterCallback(callback) }
@@ -217,7 +224,7 @@ class VisionCaptureService : Service() {
             workerHandler = null
         } catch (_: Exception) {
         } finally {
-            VisionSessionState.stopped()
+            if (markStopped) VisionSessionState.stopped()
             (getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).cancel(NOTIFICATION_ID)
             isReleasing.set(false)
         }
