@@ -1029,6 +1029,7 @@ private fun SmsRecordCard(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun GmailMessageCard(
     email: GmailMessageEntity,
