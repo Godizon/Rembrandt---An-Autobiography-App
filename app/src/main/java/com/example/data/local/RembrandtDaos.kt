@@ -56,6 +56,9 @@ interface NotificationDao {
     @Query("SELECT * FROM captured_notifications WHERE dayKey = :dayKey ORDER BY timestamp DESC")
     fun observeNotificationsForDay(dayKey: String): Flow<List<CapturedNotificationEntity>>
 
+    @Query("SELECT * FROM captured_notifications ORDER BY timestamp DESC LIMIT 300")
+    fun observeAllRecentNotifications(): Flow<List<CapturedNotificationEntity>>
+
     @Query("SELECT * FROM captured_notifications WHERE timestamp >= :sinceMillis ORDER BY timestamp DESC")
     suspend fun getRecentNotifications(sinceMillis: Long): List<CapturedNotificationEntity>
 
