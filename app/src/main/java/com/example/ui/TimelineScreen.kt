@@ -111,6 +111,7 @@ fun TimelineScreen(
     var showSearch by remember { mutableStateOf(false) }
     var digestExpanded by remember { mutableStateOf(false) }
     var signalsExpanded by remember { mutableStateOf(false) }
+    var openedMemoryId by rememberSaveable { mutableStateOf<String?>(null) }
 
     val dayChoices = remember(activeDays, selectedDayKey) {
         val today = currentDayKey()
@@ -346,7 +347,8 @@ fun TimelineScreen(
                     entry = entry,
                     isPlayingAudio = playingAudioPath != null && playingAudioPath == entry.audioPath,
                     onTogglePlayAudio = onTogglePlayAudio,
-                    onDelete = { onDeleteMemory(entry.id) }
+                    onDelete = { onDeleteMemory(entry.id) },
+                    onOpen = { openedMemoryId = entry.id }
                 )
             }
         }
@@ -422,6 +424,35 @@ fun TimelineScreen(
                     }
                 }
             }
+        }
+    }
+    openedMemoryId?.let { id ->
+        memories.firstOrNull { it.id == id }?.let { entry ->
+            val type = MemoryType.entries.firstOrNull { it.name == entry.type } ?: MemoryType.NOTE
+            StudioMemoryDetailSheet(
+                title = entry.title.ifBlank { type.name.replace('_', ' ').lowercase().replaceFirstChar { it.uppercase() } },
+                category = type.name.replace('_', ' '),
+                source = entry.sourceApp?.takeIf { it.isNotBlank() } ?: "Journal capture",
+                timestamp = "${formatDayHeader(entry.dayKey)} · ${formatTimeShort(entry.createdAt)}",
+                onDismiss = { openedMemoryId = null },
+                content = {
+                    if (entry.body.isNotBlank()) Text(entry.body, style = MaterialTheme.typography.bodyLarge)
+                    if (!entry.photoPath.isNullOrBlank()) {
+                        AsyncImage(model = File(entry.photoPath), contentDescription = entry.title.ifBlank { "Attached memory photo" }, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().height(220.dp).clip(RoundedCornerShape(14.dp)))
+                    }
+                    if (!entry.audioPath.isNullOrBlank()) {
+                        Surface(color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f), shape = RoundedCornerShape(12.dp), modifier = Modifier.fillMaxWidth().clickable { onTogglePlayAudio(entry.audioPath) }) {
+                            Row(Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                Icon(if (playingAudioPath == entry.audioPath) Icons.Rounded.Pause else Icons.Rounded.PlayArrow, contentDescription = null)
+                                Text(if (playingAudioPath == entry.audioPath) "Playing voice memo" else "Play voice memo (${entry.audioDurationSec}s)", style = MaterialTheme.typography.labelLarge)
+                            }
+                        }
+                    }
+                    if (!entry.placeName.isNullOrBlank()) Text("Place · ${entry.placeName}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.tertiary)
+                    if (entry.amount != null && entry.amount > 0.0) Text("Amount · ₹${LocalJournalSummarizer.formatMoney(entry.amount)}", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.secondary)
+                },
+                tertiaryAction = { TextButton(onClick = { onDeleteMemory(entry.id); openedMemoryId = null }) { Text("Delete memory") } }
+            )
         }
     }
 }
@@ -604,7 +635,8 @@ private fun MemoryTimelineCard(
     entry: MemoryEntryEntity,
     isPlayingAudio: Boolean,
     onTogglePlayAudio: (String) -> Unit,
-    onDelete: () -> Unit
+    onDelete: () -> Unit,
+    onOpen: () -> Unit
 ) {
     var bodyExpanded by rememberSaveable(entry.id) { mutableStateOf(false) }
     val type = MemoryType.entries.firstOrNull { it.name == entry.type } ?: MemoryType.NOTE
@@ -620,7 +652,7 @@ private fun MemoryTimelineCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen)
     ) {
         Row(modifier = Modifier.fillMaxWidth().height(androidx.compose.foundation.layout.IntrinsicSize.Min)) {
             Box(
