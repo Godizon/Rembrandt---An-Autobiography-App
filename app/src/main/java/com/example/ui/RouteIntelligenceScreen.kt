@@ -56,7 +56,7 @@ fun RouteIntelligenceScreen(savedPlaces: List<PlaceTaskEntity> = emptyList(), mo
     var mode by rememberSaveable { mutableStateOf(RouteTravelMode.DRIVING) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
 
-` + `    val directionsUrl = buildGoogleMapsDirectionsUrl(origin, destination, mode)
+    val directionsUrl = buildGoogleMapsDirectionsUrl(origin, destination, mode)
     val locationPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
     ) { grants ->
@@ -113,7 +113,7 @@ fun RouteIntelligenceScreen(savedPlaces: List<PlaceTaskEntity> = emptyList(), mo
                     singleLine = true
                 )
                 OutlinedButton(
-                    onClick = ::useCurrentLocation,
+                    onClick = { useCurrentLocation() },
                     enabled = !isFetchingLocation,
                     modifier = Modifier.fillMaxWidth()
                 ) { Text(if (isFetchingLocation) "Finding current location…" else "Use current location") }
