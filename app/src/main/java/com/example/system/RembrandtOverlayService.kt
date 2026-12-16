@@ -334,7 +334,8 @@ object OverlayWindowHost {
                 row.addView(styledBtn("Save as memory", primary = true) {
                     ioScope.launch {
                         val firstLine = messageText.lineSequence().firstOrNull().orEmpty().take(72)
-                        RembrandtRepository(ctx).saveMemory(
+                        val repository = RembrandtRepository(ctx)
+                        repository.saveMemory(
                             MemoryEntryEntity(
                                 type = MemoryType.NOTE.name,
                                 title = firstLine.ifBlank { "Message from Petrichor" },
@@ -344,6 +345,7 @@ object OverlayWindowHost {
                                 createdAt = System.currentTimeMillis()
                             )
                         )
+                        repository.dismissEventFromNotification(refId)
                     }
                     onClose()
                 })
