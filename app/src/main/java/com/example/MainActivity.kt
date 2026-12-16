@@ -6,6 +6,11 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -30,6 +35,8 @@ import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Inbox
 import androidx.compose.material.icons.rounded.MailOutline
+import androidx.compose.material.icons.rounded.Forum
+import androidx.compose.material.icons.rounded.Eco
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Place
@@ -99,14 +106,14 @@ private enum class RembrandtRoute(
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector
 ) {
-    COMMAND("command", R.string.tab_command, Icons.Rounded.AutoAwesome, Icons.Outlined.AutoStories),
+    COMMAND("command", R.string.tab_command, Icons.Rounded.Eco, Icons.Outlined.AutoStories),
     TIMELINE("timeline", R.string.tab_timeline, Icons.Rounded.AutoStories, Icons.Outlined.AutoStories),
     INBOX("inbox", R.string.tab_inbox, Icons.Rounded.Inbox, Icons.Outlined.Inbox),
     WATCHERS("watchers", R.string.tab_watchers, Icons.Rounded.NotificationsActive, Icons.Outlined.NotificationsActive),
     REMINDERS("reminders", R.string.tab_reminders, Icons.Rounded.Alarm, Icons.Outlined.Alarm),
     PLACES("places", R.string.tab_places, Icons.Rounded.Place, Icons.Outlined.Place),
     ROUTES("routes", R.string.tab_routes, Icons.Rounded.Map, Icons.Outlined.Map),
-    SMART_INBOX("smart_inbox", R.string.tab_smart_inbox, Icons.Rounded.MailOutline, Icons.Outlined.MailOutline),
+    SMART_INBOX("smart_inbox", R.string.tab_smart_inbox, Icons.Rounded.Forum, Icons.Outlined.MailOutline),
     VISION("vision", R.string.tab_vision, Icons.Rounded.Visibility, Icons.Outlined.Visibility),
     SETTINGS("settings", R.string.tab_settings, Icons.Rounded.Tune, Icons.Outlined.Tune)
 }
@@ -438,7 +445,11 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
                 NavHost(
                     navController = navController,
                     startDestination = RembrandtRoute.TIMELINE.route,
-                    modifier = Modifier.weight(1f)
+                    modifier = Modifier.weight(1f),
+                    enterTransition = { fadeIn(tween(220)) + slideInHorizontally(tween(280)) { it / 18 } },
+                    exitTransition = { fadeOut(tween(150)) + slideOutHorizontally(tween(210)) { -it / 28 } },
+                    popEnterTransition = { fadeIn(tween(220)) + slideInHorizontally(tween(280)) { -it / 18 } },
+                    popExitTransition = { fadeOut(tween(150)) + slideOutHorizontally(tween(210)) { it / 28 } }
                 ) {
                     composable(RembrandtRoute.COMMAND.route) {
                         PetrichorCommandCentreScreen(
