@@ -41,10 +41,7 @@ object VisionContextExtractor {
             .map { it.replace(Regex("""\s+"""), " ").trim() }
             .filter { it.isNotBlank() }
             .filterNot { line -> chromePatterns.any { it.matches(line) } }
-            .fold(mutableListOf<String>()) { result, line ->
-                if (result.lastOrNull()?.equals(line, ignoreCase = true) != true) result.add(line)
-                result
-            }
+            .distinctBy { it.lowercase() }
             .take(100)
 
         val cleaned = lines.joinToString("\n")
