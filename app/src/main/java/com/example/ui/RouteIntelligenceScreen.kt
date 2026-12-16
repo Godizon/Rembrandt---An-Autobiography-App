@@ -1,5 +1,6 @@
 package com.example.ui
 
+import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -10,12 +11,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Directions
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -23,11 +27,17 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import com.example.data.local.PlaceTaskEntity
+import com.example.system.LocationHelper
+import kotlinx.coroutines.launch
 
 private enum class RouteTravelMode(val mapsValue: String, val label: String) {
     DRIVING("driving", "Driving"),
@@ -37,14 +47,44 @@ private enum class RouteTravelMode(val mapsValue: String, val label: String) {
 }
 
 @Composable
-fun RouteIntelligenceScreen(modifier: Modifier = Modifier) {
+fun RouteIntelligenceScreen(savedPlaces: List<PlaceTaskEntity> = emptyList(), modifier: Modifier = Modifier) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var isFetchingLocation by rememberSaveable { mutableStateOf(false) }
     var origin by rememberSaveable { mutableStateOf("") }
     var destination by rememberSaveable { mutableStateOf("") }
     var mode by rememberSaveable { mutableStateOf(RouteTravelMode.DRIVING) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
 
-    val directionsUrl = buildGoogleMapsDirectionsUrl(origin, destination, mode)
+` + `    val directionsUrl = buildGoogleMapsDirectionsUrl(origin, destination, mode)
+    val locationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { grants ->
+        if (grants.values.any { it }) {
+            scope.launch {
+                isFetchingLocation = true
+                val place = LocationHelper.fetchCurrentPlace(context)
+                origin = place?.placeName.orEmpty()
+                if (origin.isBlank()) error = "Could not determine your current location."
+                isFetchingLocation = false
+            }
+        } else {
+            error = "Location permission is needed to use your current position."
+        }
+    }
+    fun useCurrentLocation() {
+        if (!LocationHelper.hasForegroundLocation(context)) {
+            locationPermissionLauncher.launch(arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION))
+        } else {
+            scope.launch {
+                isFetchingLocation = true
+                val place = LocationHelper.fetchCurrentPlace(context)
+                origin = place?.placeName.orEmpty()
+                if (origin.isBlank()) error = "Could not determine your current location."
+                isFetchingLocation = false
+            }
+        }
+    }
 
     Column(
         modifier = modifier.fillMaxSize().padding(horizontal = 20.dp, vertical = 18.dp),
@@ -72,6 +112,23 @@ fun RouteIntelligenceScreen(modifier: Modifier = Modifier) {
                     placeholder = { Text("Leave blank to use current location") },
                     singleLine = true
                 )
+                OutlinedButton(
+                    onClick = ::useCurrentLocation,
+                    enabled = !isFetchingLocation,
+                    modifier = Modifier.fillMaxWidth()
+                ) { Text(if (isFetchingLocation) "Finding current location…" else "Use current location") }
+                if (savedPlaces.isNotEmpty()) {
+                    Text("Saved places", style = MaterialTheme.typography.labelLarge)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(savedPlaces, key = { it.id }) { place ->
+                            FilterChip(
+                                selected = destination == place.placeName,
+                                onClick = { destination = place.placeName; error = null },
+                                label = { Text(place.placeName) }
+                            )
+                        }
+                    }
+                }
                 OutlinedTextField(
                     value = destination,
                     onValueChange = { destination = it; error = null },
