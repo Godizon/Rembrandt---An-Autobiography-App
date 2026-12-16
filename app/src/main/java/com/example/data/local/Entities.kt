@@ -270,7 +270,8 @@ data class GmailMessageEntity(
     val sourceType: String = "API",
     val timestamp: Long = System.currentTimeMillis(),
     val dayKey: String = currentDayKey(),
-    val userMarkedCategory: Boolean = false
+    val userMarkedCategory: Boolean = false,
+    val threadId: String? = null
 )
 
 @Entity(
