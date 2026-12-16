@@ -284,6 +284,8 @@ object GmailSyncClient {
             .replace(Regex("(?is)<style[^>]*>.*?</style>"), " ")
             .replace(Regex("(?is)<script[^>]*>.*?</script>"), " ")
             .replace(Regex("(?is)<!--.*?-->"), " ")
+            .replace(Regex("(?is)@media[^{}]*\\{[^}]*}"), " ")
+            .replace(Regex("(?is)\\.[A-Za-z_-][\\w.-]*\\s*\\{[^}]*}"), " ")
             .replace(Regex("(?is)<(br|/p|/div|/tr|/li|/h[1-6])\\s*/?>"), "\n")
         return Html.fromHtml(cleaned, Html.FROM_HTML_MODE_LEGACY).toString()
             .replace(Regex("[\\t ]+"), " ")
