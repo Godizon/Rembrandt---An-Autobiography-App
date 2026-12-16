@@ -95,14 +95,11 @@ fun RouteIntelligenceScreen(savedPlaces: List<PlaceTaskEntity> = emptyList(), mo
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 18.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text("Route Intelligence", style = MaterialTheme.typography.headlineMedium)
-            Text(
-                "Describe where you are going. Rembrandt will hand the journey to Google Maps, where available route alternatives and navigation are shown.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        StudioScreenHeader(
+            eyebrow = "MEMORY STUDIO · JOURNEYS",
+            title = "Route Intelligence",
+            description = "Plan a journey, revisit a route, and continue with live navigation."
+        )
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(
