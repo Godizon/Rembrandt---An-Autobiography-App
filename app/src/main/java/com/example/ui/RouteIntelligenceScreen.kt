@@ -135,7 +135,16 @@ fun RouteIntelligenceScreen(savedPlaces: List<PlaceTaskEntity> = emptyList(), mo
                     }
                 }
                 if (recentRoutes.isNotEmpty()) {
-                    Text("Recent routes", style = MaterialTheme.typography.labelLarge)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("Recent routes", style = MaterialTheme.typography.labelLarge)
+                        TextButton(onClick = {
+                            RouteHistoryStore.clear(context)
+                            recentRoutes = emptyList()
+                        }) { Text("Clear") }
+                    }
                     LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         items(recentRoutes, key = { it.id }) { route ->
                             FilterChip(
