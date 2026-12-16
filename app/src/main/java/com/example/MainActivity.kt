@@ -6,11 +6,16 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+a
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -23,6 +28,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.Forum
+import androidx.compose.material.icons.outlined.Eco
 import androidx.compose.material.icons.outlined.MailOutline
 import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.NotificationsActive
@@ -106,14 +113,14 @@ private enum class RembrandtRoute(
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector
 ) {
-    COMMAND("command", R.string.tab_command, Icons.Rounded.Eco, Icons.Outlined.AutoStories),
+    COMMAND("command", R.string.tab_command, Icons.Rounded.Eco, Icons.Outlined.Eco),
     TIMELINE("timeline", R.string.tab_timeline, Icons.Rounded.AutoStories, Icons.Outlined.AutoStories),
     INBOX("inbox", R.string.tab_inbox, Icons.Rounded.Inbox, Icons.Outlined.Inbox),
     WATCHERS("watchers", R.string.tab_watchers, Icons.Rounded.NotificationsActive, Icons.Outlined.NotificationsActive),
     REMINDERS("reminders", R.string.tab_reminders, Icons.Rounded.Alarm, Icons.Outlined.Alarm),
     PLACES("places", R.string.tab_places, Icons.Rounded.Place, Icons.Outlined.Place),
     ROUTES("routes", R.string.tab_routes, Icons.Rounded.Map, Icons.Outlined.Map),
-    SMART_INBOX("smart_inbox", R.string.tab_smart_inbox, Icons.Rounded.Forum, Icons.Outlined.MailOutline),
+    SMART_INBOX("smart_inbox", R.string.tab_smart_inbox, Icons.Rounded.Forum, Icons.Outlined.Forum),
     VISION("vision", R.string.tab_vision, Icons.Rounded.Visibility, Icons.Outlined.Visibility),
     SETTINGS("settings", R.string.tab_settings, Icons.Rounded.Tune, Icons.Outlined.Tune)
 }
@@ -338,14 +345,18 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
                                     }
                                 },
                                 icon = {
-                                    Box(
-                                        modifier = Modifier.size(24.dp),
-                                        contentAlignment = Alignment.Center
-                                    ) {
+                                    AnimatedContent(
+                                        targetState = selected,
+                                        transitionSpec = {
+                                            (fadeIn(tween(180)) + scaleIn(initialScale = 0.86f)) togetherWith
+                                                (fadeOut(tween(120)) + scaleOut(targetScale = 0.86f))
+                                        },
+                                        label = "navigation-icon"
+                                    ) { isSelected ->
                                         Icon(
-                                            imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                            imageVector = if (isSelected) dest.selectedIcon else dest.unselectedIcon,
                                             contentDescription = stringResource(dest.labelRes),
-                                            modifier = Modifier.fillMaxSize()
+                                            modifier = Modifier.size(24.dp)
                                         )
                                     }
                                 },
