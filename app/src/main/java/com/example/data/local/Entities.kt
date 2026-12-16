@@ -254,7 +254,7 @@ enum class EmailGenre(val label: String) {
 
 @Entity(
     tableName = "gmail_messages",
-    indices = [Index("genre"), Index("senderDomain"), Index("timestamp"), Index("dayKey")]
+    indices = [Index("genre"), Index("senderDomain"), Index("timestamp"), Index("dayKey"), Index("threadId")]
 )
 data class GmailMessageEntity(
     @PrimaryKey val id: String,
