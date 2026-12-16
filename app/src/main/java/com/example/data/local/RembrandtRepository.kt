@@ -33,6 +33,12 @@ class RembrandtRepository(
         db.petrichorEventDao().updateStatus(id, status)
     }
 
+    suspend fun dismissEventFromNotification(sourceId: String) = withContext(Dispatchers.IO) {
+        db.petrichorEventDao().findBySourceId(sourceId)?.let { event ->
+            db.petrichorEventDao().updateStatus(event.id, "DISMISSED")
+        }
+    }
+
     suspend fun saveConfirmedEventFromNotification(
         sourceId: String,
         title: String,
