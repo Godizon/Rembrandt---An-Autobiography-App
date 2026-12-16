@@ -59,6 +59,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -145,7 +146,7 @@ fun TimelineScreen(
                                 modifier = Modifier.size(14.dp)
                             )
                             Text(
-                                text = "Local-primary journal · ${formatDayHeader(selectedDayKey)}",
+                                text = "A living record of your days · ${formatDayHeader(selectedDayKey)}",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -598,12 +599,13 @@ private fun MemoryTimelineCard(
     onTogglePlayAudio: (String) -> Unit,
     onDelete: () -> Unit
 ) {
+    var bodyExpanded by rememberSaveable(entry.id) { mutableStateOf(false) }
     val type = MemoryType.entries.firstOrNull { it.name == entry.type } ?: MemoryType.NOTE
     val accentColor = when (type) {
         MemoryType.EXPENSE -> MaterialTheme.colorScheme.secondary
         MemoryType.PLACE_EVENT -> MaterialTheme.colorScheme.tertiary
         MemoryType.VOICE -> MaterialTheme.colorScheme.primary
-        MemoryType.PHOTO -> Color(0xFF5A6D7E)
+        MemoryType.PHOTO -> MaterialTheme.colorScheme.secondary
         else -> MaterialTheme.colorScheme.primary
     }
 
@@ -677,8 +679,15 @@ private fun MemoryTimelineCard(
                     Text(
                         text = entry.body,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = if (bodyExpanded) Int.MAX_VALUE else 4,
+                        overflow = TextOverflow.Ellipsis
                     )
+                    if (entry.body.length > 220) {
+                        TextButton(onClick = { bodyExpanded = !bodyExpanded }) {
+                            Text(if (bodyExpanded) "Show less" else "Read full memory")
+                        }
+                    }
                 }
 
                 if (!entry.audioPath.isNullOrBlank()) {
