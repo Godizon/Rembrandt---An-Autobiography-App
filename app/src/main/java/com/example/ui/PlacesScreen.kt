@@ -95,6 +95,7 @@ fun PlacesScreen(
     modifier: Modifier = Modifier
 ) {
     var showAddDialog by remember { mutableStateOf(false) }
+    var openedPlace by remember { mutableStateOf<PlaceTaskEntity?>(null) }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -153,10 +154,44 @@ fun PlacesScreen(
                     onToggleChecklist = { itemId -> onToggleChecklistItem(task.id, itemId) },
                     onToggleActive = { active -> onToggleActive(task.id, active) },
                     onDelete = { onDeleteTask(task.id) },
-                    onTestArrival = { onTestArrival(task) }
+                    onTestArrival = { onTestArrival(task) },
+                    onOpen = { openedPlace = task }
                 )
             }
         }
+    }
+
+    openedPlace?.let { task ->
+        val checklist = remember(task.checklistJson) { ChecklistItem.listFromJson(task.checklistJson) }
+        val modeLabel = DeliveryMode.entries.firstOrNull { it.name == task.deliveryMode }?.label ?: task.deliveryMode
+        StudioMemoryDetailSheet(
+            title = task.title,
+            category = if (task.isActive) "Arrival reminder active" else "Arrival reminder paused",
+            source = "Places · $modeLabel · ${task.radiusMeters.toInt()}m radius",
+            timestamp = task.placeName,
+            onDismiss = { openedPlace = null },
+            content = {
+                Text("WHEN YOU ARRIVE", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
+                Text(task.placeName, style = MaterialTheme.typography.titleMedium)
+                if (checklist.isNotEmpty()) {
+                    Text("YOUR CHECKLIST", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
+                    checklist.forEach { entry ->
+                        Row(Modifier.fillMaxWidth().clickable { onToggleChecklistItem(task.id, entry.id) }.padding(vertical = 5.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(if (entry.done) Icons.Rounded.CheckBox else Icons.Rounded.CheckBoxOutlineBlank, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary)
+                            Spacer(Modifier.width(9.dp))
+                            Text(entry.text, textDecoration = if (entry.done) TextDecoration.LineThrough else TextDecoration.None)
+                        }
+                    }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
+                    Text("Arrival monitoring")
+                    Switch(checked = task.isActive, onCheckedChange = { onToggleActive(task.id, it) })
+                }
+            },
+            tertiaryAction = { TextButton(onClick = { onDeleteTask(task.id); openedPlace = null }) { Text("Delete") } },
+            secondaryAction = { OutlinedButton(onClick = { LocationHelper.openInMapApp(context, task.latitude, task.longitude, task.placeName) }) { Text("Open map") } },
+            primaryAction = { Button(onClick = { onTestArrival(task); openedPlace = null }) { Text("Test arrival") } }
+        )
     }
 
     if (showAddDialog) {
@@ -179,7 +214,8 @@ private fun PlaceTaskCard(
     onToggleChecklist: (String) -> Unit,
     onToggleActive: (Boolean) -> Unit,
     onDelete: () -> Unit,
-    onTestArrival: () -> Unit
+    onTestArrival: () -> Unit,
+    onOpen: () -> Unit
 ) {
     val context = LocalContext.current
     val checklist = remember(task.checklistJson) { ChecklistItem.listFromJson(task.checklistJson) }
@@ -189,7 +225,7 @@ private fun PlaceTaskCard(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         shape = MaterialTheme.shapes.medium,
-        modifier = Modifier.fillMaxWidth()
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onOpen)
     ) {
         Column(
             modifier = Modifier.padding(14.dp),
