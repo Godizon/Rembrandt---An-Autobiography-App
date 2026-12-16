@@ -105,9 +105,10 @@ object SmartInboxClassifier {
                     sender = it.senderName.ifBlank { it.senderEmail },
                     text = listOf(it.subject, it.snippet).filter(String::isNotBlank).joinToString(" · "),
                     timestamp = it.timestamp,
-                    source = "Gmail",
+                    source = if (it.subject.trimStart().startsWith("Chat", ignoreCase = true) && it.subject.contains("•")) "Google Chat" else "Gmail",
                     category = classify(it),
-                    groupKey = it.threadId?.takeIf(String::isNotBlank)?.let { thread -> "gmail-thread:$thread" } ?: "gmail-message:${it.id}"
+                    groupKey = (if (it.subject.trimStart().startsWith("Chat", ignoreCase = true) && it.subject.contains("•")) "google-chat:" else "gmail-thread:") +
+                        (it.threadId?.takeIf(String::isNotBlank) ?: it.id)
                 ))
             }
             smsRecords.filter { it.category != "SPAM" && it.category != "PROMOTION" && it.category != "OTP" }.forEach {
