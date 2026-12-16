@@ -58,6 +58,7 @@ class VisionCaptureService : Service() {
                 return START_NOT_STICKY
             }
             ACTION_RESUME -> {
+                lastOcrAt = 0L
                 capturePaused = false
                 VisionSessionState.resumed()
                 return START_NOT_STICKY
