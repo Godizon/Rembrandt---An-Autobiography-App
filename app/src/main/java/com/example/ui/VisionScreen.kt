@@ -20,10 +20,14 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
@@ -35,9 +39,30 @@ import com.example.system.VisionSessionState
 fun VisionScreen(onAskPetrichor: (String) -> Unit = {}, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val isRunning by VisionSessionState.isRunning.collectAsState()
+    val isPaused by VisionSessionState.isPaused.collectAsState()
+    val lifecycleOwner = LocalLifecycleOwner.current
     val recognizedText by VisionSessionState.recognizedText.collectAsState()
     val status by VisionSessionState.status.collectAsState()
     val screenContext = remember(recognizedText) { VisionContextExtractor.extract(recognizedText) }
+
+    DisposableEffect(lifecycleOwner, isRunning) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (isRunning) {
+                val action = when (event) {
+                    Lifecycle.Event.ON_START -> VisionCaptureService.ACTION_PAUSE
+                    Lifecycle.Event.ON_STOP -> VisionCaptureService.ACTION_RESUME
+                    else -> null
+                }
+                action?.let { command ->
+                    context.startService(Intent(context, VisionCaptureService::class.java).apply {
+                        this.action = command
+                    })
+                }
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
 
     val captureLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -61,7 +86,7 @@ fun VisionScreen(onAskPetrichor: (String) -> Unit = {}, modifier: Modifier = Mod
         Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
             Text("Rembrandt Vision", style = MaterialTheme.typography.headlineMedium)
             Text(
-                "Assist mode reads visible screen text on this device. You remain in control and perform the actions yourself.",
+                "Vision reads another app while Rembrandt is in the background. It pauses automatically when you return to Rembrandt, so it will not read its own interface.",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -69,7 +94,14 @@ fun VisionScreen(onAskPetrichor: (String) -> Unit = {}, modifier: Modifier = Mod
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(if (isRunning) "Session active" else "Session stopped", style = MaterialTheme.typography.titleMedium)
+                Text(
+                    when {
+                        !isRunning -> "Session stopped"
+                        isPaused -> "Ready — switch to another app"
+                        else -> "Reading another app"
+                    },
+                    style = MaterialTheme.typography.titleMedium
+                )
                 Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (!isRunning) {
                     Button(
