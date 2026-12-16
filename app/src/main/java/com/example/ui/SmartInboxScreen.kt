@@ -124,9 +124,10 @@ fun SmartInboxScreen(
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.Top
                         ) {
+                            StudioAppMark(conversation.sources.firstOrNull() ?: "Other app")
                             Text(conversation.sender, modifier = Modifier.weight(1f),
                                 style = MaterialTheme.typography.titleMedium, maxLines = 2)
                             Surface(color = MaterialTheme.colorScheme.secondaryContainer,
@@ -144,7 +145,7 @@ fun SmartInboxScreen(
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
                             Text("·", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(conversation.sources.joinToString(),
+                            Text(conversation.sources.joinToString { it.toStudioSourceLabel() },
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 maxLines = 1)
@@ -172,7 +173,7 @@ fun SmartInboxScreen(
         StudioMemoryDetailSheet(
             title = conversation.sender,
             category = conversation.category.label,
-            source = conversation.sources.joinToString(),
+            source = conversation.sources.joinToString { it.toStudioSourceLabel() },
             timestamp = dateFormat.format(Date(conversation.timestamp)),
             onDismiss = { openedConversation = null },
             content = {
