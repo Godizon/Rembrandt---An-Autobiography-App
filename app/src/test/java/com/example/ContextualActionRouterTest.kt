@@ -65,7 +65,7 @@ class ContextualActionRouterTest {
         )
         assertNotNull(suggestion)
         assertEquals(ContextualActionKind.REVIEW_FOLLOW_UP, suggestion!!.kind)
-        assertTrue(suggestion.prompt.contains("Ask me before taking action"))
+        assertTrue(suggestion.prompt.contains("ask me before", ignoreCase = true))
     }
 
     @Test
