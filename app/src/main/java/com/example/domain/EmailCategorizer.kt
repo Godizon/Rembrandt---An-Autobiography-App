@@ -121,7 +121,8 @@ object EmailCategorizer {
         labelIds: List<String> = emptyList(),
         hasListUnsubscribe: Boolean = false,
         timestamp: Long = System.currentTimeMillis(),
-        sourceType: String = "API"
+        sourceType: String = "API",
+        threadId: String? = null
     ): GmailMessageEntity {
         val sender = parseSender(rawFrom)
         val combined = "$subject $snippet ${bodyText.take(600)}".trim()
@@ -163,7 +164,8 @@ object EmailCategorizer {
             isUnread = "UNREAD" in labelIds,
             sourceType = sourceType,
             timestamp = timestamp,
-            dayKey = currentDayKey(timestamp)
+            dayKey = currentDayKey(timestamp),
+            threadId = threadId
         )
     }
 
