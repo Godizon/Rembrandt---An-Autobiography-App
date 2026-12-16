@@ -227,12 +227,15 @@ fun InboxScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("MEMORY STUDIO · VAULT", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
-                Text("SMS & Gmail Vault", style = MaterialTheme.typography.displaySmall)
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                StudioScreenHeader(
+                    title = "Your Vault",
+                    description = "Messages, money and correspondence, kept in one searchable archive.",
+                    eyebrow = "MEMORY STUDIO · VAULT"
+                )
                 Text(
-                    text = "Scan past SMS for bank transactions and promos, or categorize Gmail by sender and genre.",
-                    style = MaterialTheme.typography.bodyMedium,
+                    text = "Browse by source",
+                    style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
                 SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
@@ -922,6 +925,7 @@ private fun SmsRecordCard(
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         modifier = Modifier.weight(1f)
                     ) {
+                        StudioAppMark("Messages", size = 30.dp)
                         Icon(
                             imageVector = when (category) {
                                 SmsCategory.TRANSACTION -> Icons.Rounded.AccountBalanceWallet
@@ -1063,7 +1067,7 @@ private fun GmailMessageCard(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Icon(Icons.Rounded.MailOutline, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    StudioAppMark("Gmail", size = 30.dp)
                     Column {
                         Text(email.senderName, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(email.senderDomain, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
