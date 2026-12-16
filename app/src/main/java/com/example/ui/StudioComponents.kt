@@ -11,6 +11,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -57,6 +58,7 @@ fun StudioScreenHeader(
 }
 
 /** A consistent, source-aware detail surface for an item in the memory archive. */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun StudioMemoryDetailSheet(
     title: String,
