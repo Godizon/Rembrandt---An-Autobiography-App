@@ -311,7 +311,7 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
                             RembrandtRoute.COMMAND,
                             RembrandtRoute.TIMELINE,
                             RembrandtRoute.INBOX,
-                            RembrandtRoute.WATCHERS
+                            RembrandtRoute.SMART_INBOX
                         )
                         primaryDestinations.forEach { dest ->
                             val selected = currentRoute == dest.route
@@ -338,6 +338,7 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
                             currentRoute == RembrandtRoute.PLACES.route ||
                             currentRoute == RembrandtRoute.ROUTES.route ||
                             currentRoute == RembrandtRoute.SMART_INBOX.route ||
+                            currentRoute == RembrandtRoute.WATCHERS.route ||
                             currentRoute == RembrandtRoute.VISION.route ||
                             currentRoute == RembrandtRoute.SETTINGS.route
                             NavigationBarItem(
@@ -357,10 +358,10 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
                                 onDismissRequest = { showMoreNavigation = false }
                             ) {
                                 listOf(
+                                    RembrandtRoute.WATCHERS to "Watchers",
                                     RembrandtRoute.REMINDERS to "Reminders",
                                     RembrandtRoute.PLACES to "Places",
                                     RembrandtRoute.ROUTES to "Route Intelligence",
-                                    RembrandtRoute.SMART_INBOX to "Smart Inbox",
                                     RembrandtRoute.VISION to "Rembrandt Vision",
                                     RembrandtRoute.SETTINGS to "Settings"
                                 ).forEach { (dest, label) ->
