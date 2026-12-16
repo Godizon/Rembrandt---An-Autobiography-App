@@ -329,8 +329,8 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
                         val primaryDestinations = listOf(
                             RembrandtRoute.COMMAND,
                             RembrandtRoute.TIMELINE,
-                            RembrandtRoute.INBOX,
-                            RembrandtRoute.SMART_INBOX
+                            RembrandtRoute.SMART_INBOX,
+                            RembrandtRoute.INBOX
                         )
                         primaryDestinations.forEach { dest ->
                             val selected = currentRoute == dest.route
@@ -361,7 +361,7 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
                                 },
                                 label = {
                                     Text(
-                                        text = if (dest == RembrandtRoute.SMART_INBOX) "Smart" else stringResource(dest.labelRes),
+                                        text = when (dest) {\n                                            RembrandtRoute.COMMAND -> "Today"\n                                            RembrandtRoute.TIMELINE -> "Journal"\n                                            RembrandtRoute.SMART_INBOX -> "Smart"\n                                            RembrandtRoute.INBOX -> "Vault"\n                                            else -> stringResource(dest.labelRes)\n                                        },
                                         maxLines = 1,
                                         textAlign = TextAlign.Center
                                     )
