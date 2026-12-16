@@ -26,6 +26,7 @@ import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Inbox
+import androidx.compose.material.icons.rounded.MailOutline
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Place
@@ -100,7 +101,7 @@ private enum class RembrandtRoute(
     REMINDERS("reminders", R.string.tab_reminders, Icons.Rounded.Alarm, Icons.Outlined.Alarm),
     PLACES("places", R.string.tab_places, Icons.Rounded.Place, Icons.Outlined.Place),
     ROUTES("routes", R.string.tab_routes, Icons.Rounded.Map, Icons.Outlined.Map),
-    SMART_INBOX("smart_inbox", R.string.tab_smart_inbox, Icons.Rounded.Inbox, Icons.Outlined.Inbox),
+    SMART_INBOX("smart_inbox", R.string.tab_smart_inbox, Icons.Rounded.MailOutline, Icons.Outlined.MailOutline),
     VISION("vision", R.string.tab_vision, Icons.Rounded.Visibility, Icons.Outlined.Visibility),
     SETTINGS("settings", R.string.tab_settings, Icons.Rounded.Tune, Icons.Outlined.Tune)
 }
@@ -337,7 +338,6 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
                         val moreSelected = currentRoute == RembrandtRoute.REMINDERS.route ||
                             currentRoute == RembrandtRoute.PLACES.route ||
                             currentRoute == RembrandtRoute.ROUTES.route ||
-                            currentRoute == RembrandtRoute.SMART_INBOX.route ||
                             currentRoute == RembrandtRoute.WATCHERS.route ||
                             currentRoute == RembrandtRoute.VISION.route ||
                             currentRoute == RembrandtRoute.SETTINGS.route
