@@ -38,6 +38,11 @@ object RouteHistoryStore {
         }.getOrDefault(emptyList())
     }
 
+    fun clear(context: Context) {
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .edit().remove(KEY_ROUTES).apply()
+    }
+
     fun save(context: Context, origin: String, destination: String, travelMode: String) {
         val cleanDestination = destination.trim()
         if (cleanDestination.isBlank()) return
