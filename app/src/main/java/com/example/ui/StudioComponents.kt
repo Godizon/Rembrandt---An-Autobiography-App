@@ -64,6 +64,7 @@ fun StudioMemoryDetailSheet(
     onDismiss: () -> Unit,
     modifier: Modifier = Modifier,
     content: @Composable ColumnScope.() -> Unit,
+    tertiaryAction: (@Composable () -> Unit)? = null,
     secondaryAction: (@Composable () -> Unit)? = null,
     primaryAction: (@Composable () -> Unit)? = null
 ) {
@@ -91,9 +92,10 @@ fun StudioMemoryDetailSheet(
                 modifier = Modifier.fillMaxWidth().padding(bottom = 24.dp),
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
+                tertiaryAction?.invoke()
                 secondaryAction?.invoke()
                 primaryAction?.invoke()
-                if (secondaryAction == null && primaryAction == null) {
+                if (tertiaryAction == null && secondaryAction == null && primaryAction == null) {
                     TextButton(onClick = onDismiss) { Text("Close") }
                 }
             }
