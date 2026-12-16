@@ -10,7 +10,7 @@ enum class SmartInboxCategory(val label: String) {
     ACTION_REQUIRED("Action required"),
     INFORMATIONAL("Informational"),
     WAITING_FOR_SOMEONE("Waiting for someone"),
-    IMPORTANT_NOT_URGENT("Important, not urgent")
+    IMPORTANT_NOT_URGENT("Important but not urgent")
 }
 
 data class SmartInboxConversation(
