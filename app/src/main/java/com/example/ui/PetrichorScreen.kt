@@ -12,6 +12,7 @@ import android.speech.SpeechRecognizer
 import android.speech.tts.TextToSpeech
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -196,9 +197,15 @@ fun PetrichorScreen(
         }
     }
 
-    LaunchedEffect(messages.size, messages.lastOrNull()?.text) {
+    // Only react to a new message, never to every streamed token. Scrolling on
+    // every token repeatedly retargets the animation and makes the transcript jitter.
+    LaunchedEffect(messages.lastOrNull()?.id) {
         if (messages.isNotEmpty()) {
-            listState.animateScrollToItem(messages.lastIndex)
+            val lastVisible = listState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: -1
+            val wasNearBottom = lastVisible >= listState.layoutInfo.totalItemsCount - 2
+            if (wasNearBottom || listState.layoutInfo.totalItemsCount <= 1) {
+                listState.animateScrollToItem(messages.lastIndex)
+            }
         }
     }
 
@@ -390,7 +397,9 @@ fun PetrichorScreen(
                                 bottomEnd = if (msg.isUser) 4.dp else 18.dp
                             ),
                             border = if (msg.isUser) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                            modifier = Modifier.widthIn(max = 330.dp)
+                            modifier = Modifier
+                                .widthIn(max = 330.dp)
+                                .then(if (msg.isStreaming) Modifier else Modifier.animateContentSize())
                         ) {
                             Column(
                                 modifier = Modifier.padding(12.dp),

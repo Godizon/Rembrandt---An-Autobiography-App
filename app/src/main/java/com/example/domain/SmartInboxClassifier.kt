@@ -21,7 +21,9 @@ data class SmartInboxConversation(
     val category: SmartInboxCategory,
     val messageCount: Int,
     val sources: List<String>,
-    val commitments: List<String>
+    val commitments: List<String>,
+    val notificationIds: List<String> = emptyList(),
+    val messageExcerpts: List<String> = emptyList()
 )
 
 object SmartInboxClassifier {
@@ -81,17 +83,19 @@ object SmartInboxClassifier {
             val text: String,
             val timestamp: Long,
             val source: String,
-            val category: SmartInboxCategory
+            val category: SmartInboxCategory,
+            val notificationId: String? = null
         )
 
         val entries = buildList {
-            notifications.filter { it.category == "MESSAGE" || it.category == "EMAIL" }.filterNot { it.isSpamOrPromo }.forEach {
+            notifications.filter { (it.category == "MESSAGE" || it.category == "EMAIL") && !it.isSpamOrPromo && !it.wasSwipedAway && (it.snoozedUntil == null || it.snoozedUntil <= System.currentTimeMillis()) }.filterNot { isSystemStatusNotification(it.contentText, it.senderOrTitle, it.appLabel) }.forEach {
                 add(Entry(
                     sender = it.senderOrTitle.ifBlank { it.appLabel.ifBlank { "Unknown sender" } },
                     text = it.contentText,
                     timestamp = it.timestamp,
                     source = it.appLabel.ifBlank { it.packageName },
-                    category = classify(it)
+                    category = classify(it),
+                    notificationId = it.id
                 ))
             }
             emails.filter { it.genre != "SPAM" && it.genre != "PROMOTIONS" }.forEach {
@@ -136,12 +140,24 @@ object SmartInboxClassifier {
                 category = category,
                 messageCount = rows.size,
                 sources = rows.map { it.source }.filter(String::isNotBlank).distinct(),
-                commitments = allText.flatMap(::extractCommitments).distinct().take(3)
+                commitments = allText.flatMap(::extractCommitments).distinct().take(3),
+                notificationIds = rows.mapNotNull { it.notificationId }.distinct(),
+                messageExcerpts = allText.filter(String::isNotBlank).distinct().take(8)
             )
         }.sortedWith(
             compareByDescending<SmartInboxConversation> { rank[it.category] ?: 0 }
                 .thenByDescending { it.timestamp }
         )
+    }
+
+    private fun isSystemStatusNotification(text: String, sender: String, app: String): Boolean {
+        val value = "$sender $text".lowercase(Locale.ROOT)
+        val systemPhrases = listOf(
+            "checking for new messages", "is doing work in the background",
+            "checking for messages", "syncing messages", "syncing mail"
+        )
+        return systemPhrases.any(value::contains) ||
+            (app.equals("Android System", true) && text.length < 100)
     }
 
     fun extractCommitments(text: String): List<String> =
