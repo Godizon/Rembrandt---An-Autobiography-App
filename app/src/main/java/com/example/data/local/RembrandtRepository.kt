@@ -43,7 +43,7 @@ class RembrandtRepository(
         val now = System.currentTimeMillis()
         val existing = db.petrichorEventDao().findBySourceId(sourceId)
         val event = existing?.copy(
-            title = existing.title.ifBlank { title },
+            title = title.ifBlank { existing.title },
             details = details,
             startAt = startAt,
             status = "CONFIRMED",
