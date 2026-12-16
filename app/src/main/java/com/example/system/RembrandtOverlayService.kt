@@ -322,12 +322,12 @@ object OverlayWindowHost {
                 val reminderAt = intent.getLongExtra(AlertDispatcher.EXTRA_REMINDER_AT, 0L)
                 card.addView(TextView(ctx).apply {
                     text = if (reminderAt > System.currentTimeMillis()) {
-                        "Would you like me to remind you? I found a possible time in this message."
+                        "This may be a meeting or deadline. Save it as a memory, or schedule a reminder for the detected time?"
                     } else {
-                        "Would you like to set a reminder for this? Choose a date and time."
+                        "This may be a meeting or deadline. Save it as a memory, or choose when you want to be reminded."
                     }
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-                    setTextColor(Color.parseColor("#E8D8C5"))
+                    setTextColor(Color.parseColor("#5A4E43"))
                     setPadding(0, dp(4), 0, dp(10))
                 })
                 val row = hRow()
