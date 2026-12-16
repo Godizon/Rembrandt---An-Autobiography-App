@@ -1,8 +1,6 @@
 package com.example.system
 
 import android.app.Service
-import android.app.DatePickerDialog
-import android.app.TimePickerDialog
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
@@ -32,7 +30,6 @@ import com.example.data.local.RembrandtRepository
 import com.example.data.local.SplitMode
 import com.example.domain.LocalJournalSummarizer
 import java.util.UUID
-import java.util.Calendar
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -334,7 +331,7 @@ object OverlayWindowHost {
                     setPadding(0, dp(4), 0, dp(10))
                 })
                 val row = hRow()
-                row.addView(styledBtn("Save memory", primary = true) {
+                row.addView(styledBtn("Save as memory", primary = true) {
                     ioScope.launch {
                         val firstLine = messageText.lineSequence().firstOrNull().orEmpty().take(72)
                         RembrandtRepository(ctx).saveMemory(
@@ -352,59 +349,16 @@ object OverlayWindowHost {
                 })
                 row.addView(spacerW(6))
                 row.addView(styledBtn(if (reminderAt > System.currentTimeMillis()) "Use detected time" else "Choose time", primary = true) {
-                    fun pickTime(base: Calendar) {
-                        DatePickerDialog(
-                            ctx,
-                            { _, year, month, day ->
-                                val selected = Calendar.getInstance().apply {
-                                    set(Calendar.YEAR, year)
-                                    set(Calendar.MONTH, month)
-                                    set(Calendar.DAY_OF_MONTH, day)
-                                }
-                                TimePickerDialog(
-                                    ctx,
-                                    { _, hour, minute ->
-                                        selected.set(Calendar.HOUR_OF_DAY, hour)
-                                        selected.set(Calendar.MINUTE, minute)
-                                        selected.set(Calendar.SECOND, 0)
-                                        selected.set(Calendar.MILLISECOND, 0)
-                                        val at = selected.timeInMillis
-                                        if (at > System.currentTimeMillis()) {
-                                            ioScope.launch {
-                                                PetrichorReminderScheduler.schedule(
-                                                    ctx,
-                                                    ScheduledPetrichorReminder(
-                                                        id = UUID.randomUUID().toString(),
-                                                        title = messageText.take(120),
-                                                        triggerAtMillis = at
-                                                    )
-                                                )
-                                            }
-                                            onClose()
-                                        }
-                                    },
-                                    base.get(Calendar.HOUR_OF_DAY),
-                                    base.get(Calendar.MINUTE),
-                                    false
-                                ).show()
-                            },
-                            base.get(Calendar.YEAR),
-                            base.get(Calendar.MONTH),
-                            base.get(Calendar.DAY_OF_MONTH)
-                        ).show()
+                    val picker = Intent(ctx, PetrichorReminderPickerActivity::class.java).apply {
+                        addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                        putExtra(PetrichorReminderPickerActivity.EXTRA_MESSAGE_TEXT, messageText)
+                        putExtra(PetrichorReminderPickerActivity.EXTRA_SOURCE_ID, refId)
+                        putExtra(PetrichorReminderPickerActivity.EXTRA_SOURCE_APP, subtitle.substringBefore(" · ").ifBlank { "Notification" })
+                        putExtra(PetrichorReminderPickerActivity.EXTRA_EVENT_TITLE, title)
+                        putExtra(PetrichorReminderPickerActivity.EXTRA_DETECTED_AT, reminderAt)
                     }
-                    if (reminderAt > System.currentTimeMillis()) {
-                        val selected = Calendar.getInstance().apply { timeInMillis = reminderAt }
-                        ioScope.launch {
-                            PetrichorReminderScheduler.schedule(
-                                ctx,
-                                ScheduledPetrichorReminder(UUID.randomUUID().toString(), messageText.take(120), reminderAt)
-                            )
-                        }
-                        onClose()
-                    } else {
-                        pickTime(Calendar.getInstance().apply { add(Calendar.DAY_OF_YEAR, 1); set(Calendar.HOUR_OF_DAY, 9); set(Calendar.MINUTE, 0) })
-                    }
+                    runCatching { ctx.startActivity(picker) }
+                    onClose()
                 })
                 card.addView(row)
                 card.addView(spacerH(6))
