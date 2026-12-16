@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.data.local.CapturedNotificationEntity
 import com.example.data.local.GmailMessageEntity
+import com.example.data.local.SmsRecordEntity
 import com.example.domain.SmartInboxCategory
 import com.example.domain.SmartInboxClassifier
 import java.text.SimpleDateFormat
@@ -35,11 +36,12 @@ import java.util.Locale
 fun SmartInboxScreen(
     notifications: List<CapturedNotificationEntity>,
     emails: List<GmailMessageEntity>,
+    smsRecords: List<SmsRecordEntity> = emptyList(),
     modifier: Modifier = Modifier
 ) {
     var selected by rememberSaveable { mutableStateOf("All") }
-    val conversations = remember(notifications, emails) {
-        SmartInboxClassifier.conversations(notifications, emails)
+    val conversations = remember(notifications, emails, smsRecords) {
+        SmartInboxClassifier.conversations(notifications, emails, smsRecords)
     }
     val categories = listOf("All") + SmartInboxCategory.entries.map { it.label }
     val visible = conversations.filter { selected == "All" || it.category.label == selected }
@@ -52,7 +54,7 @@ fun SmartInboxScreen(
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text("Smart Inbox", style = MaterialTheme.typography.headlineMedium)
             Text(
-                "Related notification updates are grouped by sender. Categories are suggestions based on message wording; review them before acting.",
+                "Messages from notifications, Gmail and SMS are grouped by sender. Categories and commitments are suggestions based on wording; review them before acting.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
