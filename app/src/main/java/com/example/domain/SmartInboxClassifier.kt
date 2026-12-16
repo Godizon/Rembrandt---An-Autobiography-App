@@ -84,6 +84,7 @@ object SmartInboxClassifier {
             val timestamp: Long,
             val source: String,
             val category: SmartInboxCategory,
+            val groupKey: String,
             val notificationId: String? = null
         )
 
@@ -95,6 +96,7 @@ object SmartInboxClassifier {
                     timestamp = it.timestamp,
                     source = it.appLabel.ifBlank { it.packageName },
                     category = classify(it),
+                    groupKey = "notification:" + it.packageName + ":" + it.senderOrTitle.trim().lowercase(Locale.ROOT),
                     notificationId = it.id
                 ))
             }
@@ -104,7 +106,8 @@ object SmartInboxClassifier {
                     text = listOf(it.subject, it.snippet).filter(String::isNotBlank).joinToString(" · "),
                     timestamp = it.timestamp,
                     source = "Gmail",
-                    category = classify(it)
+                    category = classify(it),
+                    groupKey = it.threadId?.takeIf(String::isNotBlank)?.let { thread -> "gmail-thread:$thread" } ?: "gmail-message:${it.id}"
                 ))
             }
             smsRecords.filter { it.category != "SPAM" && it.category != "PROMOTION" && it.category != "OTP" }.forEach {
@@ -113,7 +116,8 @@ object SmartInboxClassifier {
                     text = it.body,
                     timestamp = it.timestamp,
                     source = "SMS",
-                    category = classify(it)
+                    category = classify(it),
+                    groupKey = "sms:" + it.address.trim().lowercase(Locale.ROOT)
                 ))
             }
         }
@@ -127,14 +131,11 @@ object SmartInboxClassifier {
         )
 
         val uniqueEntries = entries.distinctBy { entry ->
-            val normalizedSender = entry.sender.trim().lowercase(Locale.ROOT).replace(Regex("\\s+"), " ")
-            val normalizedText = entry.text.trim().lowercase(Locale.ROOT).replace(Regex("\\s+"), " ")
-            "$normalizedSender|$normalizedText"
+            val normalizedText = entry.text.trim().lowercase(Locale.ROOT).replace(Regex("\\\\s+"), " ")
+            "${entry.groupKey}|$normalizedText"
         }
 
-        return uniqueEntries.groupBy { entry ->
-            entry.sender.trim().lowercase(Locale.ROOT).replace(Regex("\\s+"), " ")
-        }.map { (key, rows) ->
+        return uniqueEntries.groupBy { it.groupKey }}.map { (key, rows) ->
             val latest = rows.maxByOrNull { it.timestamp }!!
             val category = rows.maxByOrNull { rank[it.category] ?: 0 }!!.category
             val allText = rows.sortedByDescending { it.timestamp }.map { it.text }
