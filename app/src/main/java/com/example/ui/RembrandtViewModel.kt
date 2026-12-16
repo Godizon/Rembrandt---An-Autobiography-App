@@ -230,6 +230,10 @@ class RembrandtViewModel @JvmOverloads constructor(
         .flatMapLatest { day -> repository.observeNotificationsForDay(day) }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    val allRecentNotifications: StateFlow<List<CapturedNotificationEntity>> =
+        repository.observeAllRecentNotifications()
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
     val unrepliedMessages: StateFlow<List<CapturedNotificationEntity>> =
         repository.observeUnrepliedMessages()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
