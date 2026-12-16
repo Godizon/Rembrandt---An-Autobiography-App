@@ -10,6 +10,15 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Forum
+import androidx.compose.material.icons.rounded.MailOutline
+import androidx.compose.material.icons.rounded.Sms
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.unit.Dp
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
@@ -104,5 +113,70 @@ fun StudioMemoryDetailSheet(
                 }
             }
         }
+    }
+}
+
+/** A compact, warm source stamp. Unknown apps get a legible monogram rather than a raw package name. */
+@Composable
+fun StudioAppMark(source: String, modifier: Modifier = Modifier, size: Dp = 34.dp) {
+    val label = source.toStudioSourceLabel()
+    val normalized = label.lowercase()
+    val icon: ImageVector? = when {
+        "whatsapp" in normalized || "telegram" in normalized || "chat" in normalized -> Icons.Rounded.Forum
+        "gmail" in normalized || "mail" in normalized || "email" in normalized -> Icons.Rounded.MailOutline
+        "message" in normalized || "sms" in normalized -> Icons.Rounded.Sms
+        "notification" in normalized -> Icons.Rounded.NotificationsActive
+        else -> null
+    }
+    val palette = listOf(
+        MaterialTheme.colorScheme.primaryContainer,
+        MaterialTheme.colorScheme.secondaryContainer,
+        MaterialTheme.colorScheme.tertiaryContainer
+    )
+    val tintPalette = listOf(
+        MaterialTheme.colorScheme.onPrimaryContainer,
+        MaterialTheme.colorScheme.onSecondaryContainer,
+        MaterialTheme.colorScheme.onTertiaryContainer
+    )
+    val index = (label.lowercase().hashCode().toUInt().toLong() % palette.size).toInt()
+    Surface(
+        modifier = modifier,
+        color = palette[index],
+        contentColor = tintPalette[index],
+        shape = RoundedCornerShape(11.dp),
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+    ) {
+        androidx.compose.foundation.layout.Box(
+            modifier = Modifier.size(size),
+            contentAlignment = androidx.compose.ui.Alignment.Center
+        ) {
+            if (icon != null) {
+                androidx.compose.material3.Icon(icon, contentDescription = label, modifier = Modifier.size(size * 0.52f))
+            } else {
+                Text(
+                    label.split(Regex("\\s+")).take(2).mapNotNull { it.firstOrNull()?.toString() }.joinToString("").uppercase(),
+                    style = MaterialTheme.typography.labelMedium
+                )
+            }
+        }
+    }
+}
+
+fun String.toStudioSourceLabel(): String {
+    val raw = trim()
+    val normalized = raw.lowercase()
+    return when {
+        raw.isBlank() -> "Other app"
+        "com.whatsapp" in normalized || normalized == "whatsapp" -> "WhatsApp"
+        "org.telegram" in normalized || normalized == "telegram" -> "Telegram"
+        "com.google.android.gm" in normalized || normalized == "gmail" -> "Gmail"
+        "com.google.android.apps.messaging" in normalized || normalized.contains("messaging") -> "Messages"
+        "com.instagram" in normalized || normalized == "instagram" -> "Instagram"
+        "com.facebook" in normalized || normalized == "facebook" -> "Facebook"
+        "com.microsoft.teams" in normalized || normalized.contains("teams") -> "Teams"
+        "com.slack" in normalized || normalized == "slack" -> "Slack"
+        "com.android.systemui" in normalized || normalized == "android system" -> "System"
+        raw.contains('.') && raw.substringBefore('.').length < 5 -> raw.substringAfterLast('.').replaceFirstChar { it.uppercase() }
+        else -> raw
     }
 }
