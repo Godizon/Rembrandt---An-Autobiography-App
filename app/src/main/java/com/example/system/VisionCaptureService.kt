@@ -203,9 +203,9 @@ class VisionCaptureService : Service() {
         if (activeRecognizer == null || isReleasing.get()) { bitmap.recycle(); isOcrInFlight.set(false); return }
         try {
             activeRecognizer.process(InputImage.fromBitmap(bitmap, 0))
-                .addOnSuccessListener { result -> if (!isReleasing.get()) VisionSessionState.updateText(result.text) }
+                .addOnSuccessListener { result -> if (!isReleasing.get() && !capturePaused) VisionSessionState.updateText(result.text) }
                 .addOnFailureListener { error ->
-                    if (!isReleasing.get()) VisionSessionState.warning("On-device text recognition issue: ${error.message ?: "unknown error"}.")
+                    if (!isReleasing.get() && !capturePaused) VisionSessionState.warning("On-device text recognition issue: ${error.message ?: "unknown error"}.")
                 }
                 .addOnCompleteListener { bitmap.recycle(); isOcrInFlight.set(false) }
         } catch (error: Exception) {
