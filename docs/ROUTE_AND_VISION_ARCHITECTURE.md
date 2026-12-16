@@ -21,6 +21,7 @@ Rembrandt is an Android-native personal assistant distributed directly to users 
 - Saved place-task shortcuts for destination selection.
 - Driving, walking, cycling and transit mode selection.
 - Google Maps directions handoff and shareable directions link.
+- Recent routes stored locally with one-tap reuse.
 
 Route calculation, live traffic and alternative-route ranking are delegated to Google Maps. Rembrandt does not claim independent route ETAs in this slice. In-app route comparison requires a configured route provider and its credentials.
 
@@ -73,7 +74,7 @@ Route calculation, live traffic and alternative-route ranking are delegated to G
 
 1. In-app traffic-aware route comparison and ETA ranking (requires a configured route provider/API credentials).
 2. Saved route history and event-to-route preparation.
-3. Vision context summarisation and explicit Assist suggestions.
+3. Expand screen context summarisation and explicit Assist suggestions beyond the current user-triggered text handoff.
 4. Bounded Autopilot with a user-enabled accessibility service, visible action plan, confirmation gates and verification.
 5. Device-level QA for MediaProjection, overlay-to-picker transitions, alarm delivery, and location permissions.
 
