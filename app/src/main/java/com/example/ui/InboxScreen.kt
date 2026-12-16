@@ -1097,19 +1097,25 @@ private fun GmailMessageCard(
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                FlowRow(
+                    modifier = Modifier.weight(1f),
+                    horizontalArrangement = Arrangement.End,
+                    verticalArrangement = Arrangement.Center
+                ) {
                     if (genre != EmailGenre.SPAM) {
-                        TextButton(onClick = onMarkSpam) {
+                        TextButton(onClick = onMarkSpam, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
                             Text("Spam")
                         }
                     }
-                    TextButton(onClick = onWatchSender) {
+                    TextButton(onClick = onWatchSender, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
                         Icon(Icons.Rounded.NotificationsActive, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
                         Text("Watch")
                     }
-                    TextButton(onClick = onDraftReply) { Text("Draft Reply") }
-                    TextButton(onClick = onSaveMemory) {
+                    TextButton(onClick = onDraftReply, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
+                        Text("Draft reply", maxLines = 1)
+                    }
+                    TextButton(onClick = onSaveMemory, contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp)) {
                         Icon(Icons.Rounded.BookmarkAdd, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(4.dp))
                         Text("Save")
