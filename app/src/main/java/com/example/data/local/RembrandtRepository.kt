@@ -33,6 +33,35 @@ class RembrandtRepository(
         db.petrichorEventDao().updateStatus(id, status)
     }
 
+    suspend fun saveConfirmedEventFromNotification(
+        sourceId: String,
+        title: String,
+        details: String,
+        sourceApp: String,
+        startAt: Long
+    ) = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        val existing = db.petrichorEventDao().findBySourceId(sourceId)
+        val event = existing?.copy(
+            title = existing.title.ifBlank { title },
+            details = details,
+            startAt = startAt,
+            status = "CONFIRMED",
+            updatedAt = now
+        ) ?: PetrichorEventEntity(
+            title = title,
+            details = details,
+            startAt = startAt,
+            sourceApp = sourceApp,
+            sourceId = sourceId,
+            status = "CONFIRMED",
+            confidence = 1f,
+            createdAt = now,
+            updatedAt = now
+        )
+        db.petrichorEventDao().upsert(event)
+    }
+
     suspend fun confirmRecurringPayment(id: String, confirmed: Boolean) = withContext(Dispatchers.IO) {
         db.recurringPaymentDao().setConfirmed(id, confirmed)
     }
