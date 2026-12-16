@@ -67,7 +67,7 @@ fun VisionScreen(onAskPetrichor: (String) -> Unit = {}, modifier: Modifier = Mod
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(if (isRunning) "Session active" else "Session stopped", style = MaterialTheme.typography.titleMedium)
-                Text(status, style = MaterialTheme.typography.bodySmall)
+                Text(status, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                 if (!isRunning) {
                     Button(
                         onClick = {
@@ -91,7 +91,7 @@ fun VisionScreen(onAskPetrichor: (String) -> Unit = {}, modifier: Modifier = Mod
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Recognized screen text", style = MaterialTheme.typography.titleMedium)
+                Text("Live screen text preview", style = MaterialTheme.typography.titleMedium)
                 Text(
                     recognizedText.ifBlank { if (isRunning) "Waiting for readable text…" else "Start a session to inspect screen text." },
                     style = MaterialTheme.typography.bodySmall
