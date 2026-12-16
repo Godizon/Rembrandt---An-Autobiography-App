@@ -14,16 +14,15 @@ Rembrandt is an Android-native personal assistant distributed directly to users 
 
 ## Route Intelligence
 
-### First integration delivered in this branch
+### Implemented in this branch
 
-- A dedicated Route Intelligence screen.
-- Origin and destination entry.
+- Dedicated Route Intelligence screen with origin/destination entry.
+- Runtime foreground-location permission request and current-place lookup using the existing Fused Location Provider.
+- Saved place-task shortcuts for destination selection.
 - Driving, walking, cycling and transit mode selection.
-- Google Maps directions URL handoff.
-- Shareable directions link.
-- Blank origin means Google Maps uses the device's current location where supported.
+- Google Maps directions handoff and shareable directions link.
 
-This first slice deliberately delegates route calculation, live traffic and alternative-route ranking to Google Maps. It does not claim to calculate independent route ETAs.
+Route calculation, live traffic and alternative-route ranking are delegated to Google Maps. Rembrandt does not claim independent route ETAs in this slice. In-app route comparison requires a configured route provider and its credentials.
 
 ### Next engineering steps
 
@@ -60,14 +59,23 @@ This first slice deliberately delegates route calculation, live traffic and alte
 - Verify every action from the resulting UI state; never report success merely because a gesture was issued.
 - Keep an auditable, local session history with controls to clear it.
 
-## Delivery sequence
+## Additional implemented work in this branch
 
-1. Route handoff and share link (this branch).
-2. Saved places and provider abstraction.
-3. Vision consent/session foundation and floating controls.
-4. Screen understanding and Assist mode.
-5. Bounded Autopilot workflows with confirmation and verification.
-6. Cross-feature workflows connecting confirmed meetings, inbox items, memory and routes.
+- The meeting/reminder overlay now launches an Activity-backed date/time picker rather than trying to display picker dialogs from an application context.
+- Selecting a date/time schedules the local reminder and persists the corresponding event as confirmed in Room.
+- Smart Inbox combines recent captured notifications, Gmail and SMS into sender-grouped conversations.
+- Smart Inbox adds heuristic categories: Needs my reply, Action required, Informational, Waiting for someone, and Important, not urgent.
+- A heuristic commitment extractor surfaces possible promises with their message evidence.
+- Existing recurring-payment detection and confirmation UI remain available in the command centre.
+- Unit tests cover the Smart Inbox categories, grouping and commitment extraction.
+
+## Remaining engineering work
+
+1. In-app traffic-aware route comparison and ETA ranking (requires a configured route provider/API credentials).
+2. Saved route history and event-to-route preparation.
+3. Vision context summarisation and explicit Assist suggestions.
+4. Bounded Autopilot with a user-enabled accessibility service, visible action plan, confirmation gates and verification.
+5. Device-level QA for MediaProjection, overlay-to-picker transitions, alarm delivery, and location permissions.
 
 ## Configuration
 
