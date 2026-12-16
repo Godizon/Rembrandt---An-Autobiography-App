@@ -40,6 +40,7 @@ class VisionCaptureService : Service() {
     private val isReleasing = AtomicBoolean(false)
     private var lastOcrAt = 0L
     private var projectionCallback: MediaProjection.Callback? = null
+    private var recognizerClosed = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -218,7 +219,10 @@ class VisionCaptureService : Service() {
             imageReader = null
             projection?.stop()
             projection = null
-            if (recognizerDelegate.isInitialized()) recognizer.close()
+            if (recognizerDelegate.isInitialized() && !recognizerClosed) {
+                recognizer.close()
+                recognizerClosed = true
+            }
             workerThread?.quitSafely()
             workerThread = null
             workerHandler = null
