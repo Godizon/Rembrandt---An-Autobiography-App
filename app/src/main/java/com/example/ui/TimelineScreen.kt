@@ -131,7 +131,12 @@ fun TimelineScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column {
+                    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "MEMORY STUDIO · JOURNAL",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.tertiary
+                        )
                         Text(
                             text = "Rembrandt",
                             style = MaterialTheme.typography.displaySmall,
