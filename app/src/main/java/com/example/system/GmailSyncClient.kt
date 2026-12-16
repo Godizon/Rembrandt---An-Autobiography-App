@@ -228,7 +228,8 @@ object GmailSyncClient {
                 labelIds = labelIds,
                 hasListUnsubscribe = hasUnsub,
                 timestamp = internalDate,
-                sourceType = "API"
+                sourceType = "API",
+                threadId = json.optString("threadId").takeIf { it.isNotBlank() }
             )
         }
     }
