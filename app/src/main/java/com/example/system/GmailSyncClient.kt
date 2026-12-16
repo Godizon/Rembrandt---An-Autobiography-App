@@ -245,9 +245,9 @@ object GmailSyncClient {
             if (data.isNotBlank()) {
                 val decoded = decodeBase64Url(data)
                 if (mime == "text/plain") {
-                    plainParts.add(decoded)
+                    plainParts.add(cleanEmailText(decoded))
                 } else if (mime == "text/html") {
-                    htmlParts.add(decodeHtmlEntities(decoded))
+                    htmlParts.add(cleanEmailText(decoded))
                 }
             }
             val subParts = part.optJSONArray("parts") ?: return
@@ -276,9 +276,20 @@ object GmailSyncClient {
         }
     }
 
-    private fun decodeHtmlEntities(input: String): String {
+    private fun decodeHtmlEntities(input: String): String = cleanEmailText(input)
+
+    private fun cleanEmailText(input: String): String {
         if (input.isBlank()) return ""
-        return Html.fromHtml(input, Html.FROM_HTML_MODE_LEGACY).toString().trim()
+        val cleaned = input
+            .replace(Regex("(?is)<style[^>]*>.*?</style>"), " ")
+            .replace(Regex("(?is)<script[^>]*>.*?</script>"), " ")
+            .replace(Regex("(?is)<!--.*?-->"), " ")
+            .replace(Regex("(?is)<(br|/p|/div|/tr|/li|/h[1-6])\\s*/?>"), "\n")
+        return Html.fromHtml(cleaned, Html.FROM_HTML_MODE_LEGACY).toString()
+            .replace(Regex("[\\t ]+"), " ")
+            .replace(Regex(" *\\n *"), "\n")
+            .replace(Regex("\\n{3,}"), "\n\n")
+            .trim()
     }
 
     private fun parseRfcDate(dateHeader: String?): Long? {
