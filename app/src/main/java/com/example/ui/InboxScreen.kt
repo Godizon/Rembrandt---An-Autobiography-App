@@ -238,30 +238,24 @@ fun InboxScreen(
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    SegmentedButton(
-                        selected = activeTab == 0,
-                        onClick = { activeTab = 0 },
-                        shape = SegmentedButtonDefaults.itemShape(0, 3),
-                        modifier = Modifier.testTag("inbox_tab_sms")
-                    ) {
-                        Text("Past SMS (${smsRecords.size})")
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    item {
+                        FilterChip(selected = activeTab == 0, onClick = { activeTab = 0 },
+                            label = { Text("SMS · ${smsRecords.size}") }, modifier = Modifier.testTag("inbox_tab_sms"))
                     }
-                    SegmentedButton(
-                        selected = activeTab == 1,
-                        onClick = { activeTab = 1 },
-                        shape = SegmentedButtonDefaults.itemShape(1, 3),
-                        modifier = Modifier.testTag("inbox_tab_gmail")
-                    ) {
-                        Text("Gmail (${gmailMessages.size})")
+                    item {
+                        FilterChip(selected = activeTab == 1, onClick = { activeTab = 1 },
+                            label = { Text("Gmail · ${gmailMessages.count { !(it.subject.trimStart().startsWith("Chat", true) && it.subject.contains("•")) }}") },
+                            modifier = Modifier.testTag("inbox_tab_gmail"))
                     }
-                    SegmentedButton(
-                        selected = activeTab == 2,
-                        onClick = { activeTab = 2 },
-                        shape = SegmentedButtonDefaults.itemShape(2, 3),
-                        modifier = Modifier.testTag("inbox_tab_calls")
-                    ) {
-                        Text("Calls (${callLogs.size})")
+                    item {
+                        FilterChip(selected = activeTab == 3, onClick = { activeTab = 3 },
+                            label = { Text("Google Chat · ${gmailMessages.count { it.subject.trimStart().startsWith("Chat", true) && it.subject.contains("•") }}") },
+                            modifier = Modifier.testTag("inbox_tab_google_chat"))
+                    }
+                    item {
+                        FilterChip(selected = activeTab == 2, onClick = { activeTab = 2 },
+                            label = { Text("Calls · ${callLogs.size}") }, modifier = Modifier.testTag("inbox_tab_calls"))
                     }
                 }
             }
