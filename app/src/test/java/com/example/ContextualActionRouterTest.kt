@@ -1,6 +1,7 @@
 package com.example
 
 import com.example.data.local.CapturedNotificationEntity
+import com.example.data.local.GmailMessageEntity
 import com.example.domain.ContextualActionKind
 import com.example.domain.ContextualActionRouter
 import org.junit.Assert.assertEquals
@@ -46,6 +47,25 @@ class ContextualActionRouterTest {
         )
         assertNotNull(suggestion)
         assertEquals(ContextualActionKind.REVIEW_FOLLOW_UP, suggestion!!.kind)
+    }
+
+    @Test
+    fun suggestsReviewForActionableGmail() {
+        val suggestion = ContextualActionRouter.suggest(
+            GmailMessageEntity(
+                id = "mail-1",
+                senderName = "Project Desk",
+                senderEmail = "desk@example.com",
+                senderDomain = "example.com",
+                subject = "Review requested",
+                snippet = "Please approve the draft before the deadline.",
+                genre = "WORK_ACTION",
+                priorityLabel = "Actionable"
+            )
+        )
+        assertNotNull(suggestion)
+        assertEquals(ContextualActionKind.REVIEW_FOLLOW_UP, suggestion!!.kind)
+        assertTrue(suggestion.prompt.contains("Ask me before taking action"))
     }
 
     @Test
