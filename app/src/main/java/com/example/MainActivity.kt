@@ -327,12 +327,24 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
                                     }
                                 },
                                 icon = {
-                                    Icon(
-                                        imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                        contentDescription = stringResource(dest.labelRes)
+                                    Box(
+                                        modifier = Modifier.size(24.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
+                                            contentDescription = stringResource(dest.labelRes),
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    }
+                                },
+                                label = {
+                                    Text(
+                                        text = if (dest == RembrandtRoute.SMART_INBOX) "Smart" else stringResource(dest.labelRes),
+                                        maxLines = 1,
+                                        textAlign = TextAlign.Center
                                     )
                                 },
-                                label = { Text(stringResource(dest.labelRes), maxLines = 1) },
                                 modifier = Modifier.testTag("nav_${dest.route}")
                             )
                         }
