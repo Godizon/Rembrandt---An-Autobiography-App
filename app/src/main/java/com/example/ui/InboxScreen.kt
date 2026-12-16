@@ -651,10 +651,6 @@ fun InboxScreen(
             }
 
             val filteredEmails = gmailMessages
-                .distinctBy { mail ->
-                    listOf(mail.senderEmail, mail.subject, mail.snippet)
-                        .joinToString("|") { it.trim().lowercase(Locale.ROOT).replace(Regex("\\s+"), " ") }
-                }
                 .filter { mail ->
                     val matchesGenre = gmailViewBySender || selectedGenre == null || mail.genre == selectedGenre?.name
                     val q = gmailSearch.trim().lowercase(Locale.ROOT)
@@ -664,6 +660,10 @@ fun InboxScreen(
                         mail.senderDomain.lowercase(Locale.ROOT).contains(q) ||
                         mail.subject.lowercase(Locale.ROOT).contains(q)
                     matchesGenre && matchesQuery
+                }
+                .distinctBy { mail ->
+                    listOf(mail.senderEmail, mail.subject, mail.snippet)
+                        .joinToString("|") { it.trim().lowercase(Locale.ROOT).replace(Regex("\\s+"), " ") }
                 }
 
             if (filteredEmails.isEmpty()) {
