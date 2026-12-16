@@ -76,6 +76,7 @@ import com.example.ui.RemindersScreen
 import com.example.ui.QuickCaptureSheet
 import com.example.ui.RembrandtViewModel
 import com.example.ui.SettingsScreen
+import com.example.ui.SmartInboxScreen
 import com.example.ui.TimelineScreen
 import com.example.ui.UpiSplitSheet
 import com.example.ui.WatchersScreen
@@ -96,6 +97,7 @@ private enum class RembrandtRoute(
     REMINDERS("reminders", R.string.tab_reminders, Icons.Rounded.Alarm, Icons.Outlined.Alarm),
     PLACES("places", R.string.tab_places, Icons.Rounded.Place, Icons.Outlined.Place),
     ROUTES("routes", R.string.tab_routes, Icons.Rounded.Map, Icons.Outlined.Map),
+    SMART_INBOX("smart_inbox", R.string.tab_smart_inbox, Icons.Rounded.Inbox, Icons.Outlined.Inbox),
     SETTINGS("settings", R.string.tab_settings, Icons.Rounded.Tune, Icons.Outlined.Tune)
 }
 
@@ -198,6 +200,7 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
     val digest by viewModel.digest.collectAsStateWithLifecycle()
     val memories by viewModel.memories.collectAsStateWithLifecycle()
     val dayNotifications by viewModel.dayNotifications.collectAsStateWithLifecycle()
+    val allRecentNotifications by viewModel.allRecentNotifications.collectAsStateWithLifecycle()
     val unrepliedMessages by viewModel.unrepliedMessages.collectAsStateWithLifecycle()
     val watchRules by viewModel.watchRules.collectAsStateWithLifecycle()
     val expenses by viewModel.expenses.collectAsStateWithLifecycle()
@@ -330,6 +333,7 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
                         val moreSelected = currentRoute == RembrandtRoute.REMINDERS.route ||
                             currentRoute == RembrandtRoute.PLACES.route ||
                             currentRoute == RembrandtRoute.ROUTES.route ||
+                            currentRoute == RembrandtRoute.SMART_INBOX.route ||
                             currentRoute == RembrandtRoute.SETTINGS.route
                             NavigationBarItem(
                                 selected = moreSelected,
@@ -351,6 +355,7 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
                                     RembrandtRoute.REMINDERS to "Reminders",
                                     RembrandtRoute.PLACES to "Places",
                                     RembrandtRoute.ROUTES to "Route Intelligence",
+                                    RembrandtRoute.SMART_INBOX to "Smart Inbox",
                                     RembrandtRoute.SETTINGS to "Settings"
                                 ).forEach { (dest, label) ->
                                     DropdownMenuItem(
@@ -523,6 +528,9 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
                     }
                     composable(RembrandtRoute.REMINDERS.route) { RemindersScreen() }
                     composable(RembrandtRoute.ROUTES.route) { RouteIntelligenceScreen() }
+                    composable(RembrandtRoute.SMART_INBOX.route) {
+                        SmartInboxScreen(notifications = allRecentNotifications, emails = gmailMessages)
+                    }
                     composable(RembrandtRoute.PLACES.route) {
                         PlacesScreen(
                             placeTasks = placeTasks,
