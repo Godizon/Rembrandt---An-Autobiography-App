@@ -23,7 +23,7 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         PetrichorEventEntity::class,
         RecurringPaymentEntity::class
     ],
-    version = 5,
+    version = 6,
     exportSchema = false
 )
 abstract class RembrandtDatabase : RoomDatabase() {
@@ -41,6 +41,13 @@ abstract class RembrandtDatabase : RoomDatabase() {
     abstract fun recurringPaymentDao(): RecurringPaymentDao
 
     companion object {
+        private val MIGRATION_5_6 = object : Migration(5, 6) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE gmail_messages ADD COLUMN threadId TEXT")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_gmail_messages_threadId ON gmail_messages(threadId)")
+            }
+        }
+
         private val MIGRATION_4_5 = object : Migration(4, 5) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("CREATE TABLE IF NOT EXISTS knowledge_nodes (id TEXT NOT NULL PRIMARY KEY, kind TEXT NOT NULL, name TEXT NOT NULL, normalizedName TEXT NOT NULL, description TEXT NOT NULL, sourceId TEXT, confidence REAL NOT NULL, updatedAt INTEGER NOT NULL)")
@@ -69,7 +76,7 @@ abstract class RembrandtDatabase : RoomDatabase() {
                     RembrandtDatabase::class.java,
                     "rembrandt_local.db"
                 )
-                    .addMigrations(MIGRATION_4_5)
+                    .addMigrations(MIGRATION_4_5, MIGRATION_5_6)
                     .fallbackToDestructiveMigration(true)
                     .build()
                     .also { INSTANCE = it }
