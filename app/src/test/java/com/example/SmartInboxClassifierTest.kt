@@ -2,6 +2,7 @@ package com.example
 
 import com.example.data.local.CapturedNotificationEntity
 import com.example.data.local.GmailMessageEntity
+import com.example.data.local.SmsRecordEntity
 import com.example.domain.SmartInboxCategory
 import com.example.domain.SmartInboxClassifier
 import org.junit.Assert.assertEquals
