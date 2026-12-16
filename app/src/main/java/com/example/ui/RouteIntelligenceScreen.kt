@@ -39,6 +39,8 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import com.example.data.local.PlaceTaskEntity
 import com.example.system.LocationHelper
+import com.example.system.RouteHistoryStore
+import com.example.system.RecentRoute
 import kotlinx.coroutines.launch
 
 private enum class RouteTravelMode(val mapsValue: String, val label: String) {
@@ -57,6 +59,7 @@ fun RouteIntelligenceScreen(savedPlaces: List<PlaceTaskEntity> = emptyList(), mo
     var destination by rememberSaveable { mutableStateOf("") }
     var mode by rememberSaveable { mutableStateOf(RouteTravelMode.DRIVING) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
+    var recentRoutes by remember(context) { mutableStateOf(RouteHistoryStore.load(context)) }
 
     val directionsUrl = buildGoogleMapsDirectionsUrl(origin, destination, mode)
     val locationPermissionLauncher = rememberLauncherForActivityResult(
@@ -131,6 +134,24 @@ fun RouteIntelligenceScreen(savedPlaces: List<PlaceTaskEntity> = emptyList(), mo
                         }
                     }
                 }
+                if (recentRoutes.isNotEmpty()) {
+                    Text("Recent routes", style = MaterialTheme.typography.labelLarge)
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(recentRoutes, key = { it.id }) { route ->
+                            FilterChip(
+                                selected = false,
+                                onClick = {
+                                    origin = route.origin
+                                    destination = route.destination
+                                    mode = RouteTravelMode.entries.firstOrNull { it.mapsValue == route.travelMode }
+                                        ?: RouteTravelMode.DRIVING
+                                    error = null
+                                },
+                                label = { Text(route.destination) }
+                            )
+                        }
+                    }
+                }
                 OutlinedTextField(
                     value = destination,
                     onValueChange = { destination = it; error = null },
@@ -161,6 +182,8 @@ fun RouteIntelligenceScreen(savedPlaces: List<PlaceTaskEntity> = emptyList(), mo
                         if (destination.isBlank()) {
                             error = "Enter a destination to find directions."
                         } else {
+                            RouteHistoryStore.save(context, origin, destination, mode.mapsValue)
+                            recentRoutes = RouteHistoryStore.load(context)
                             openDirections(context, directionsUrl)
                         }
                     },
@@ -188,7 +211,7 @@ fun RouteIntelligenceScreen(savedPlaces: List<PlaceTaskEntity> = emptyList(), mo
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("What happens next", style = MaterialTheme.typography.titleMedium)
-                Text("Google Maps calculates the available routes and provides its current navigation and traffic experience. Rembrandt does not yet calculate independent ETAs or rank route alternatives in this first integration.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text("Google Maps calculates available routes and provides current navigation and traffic information. Recent routes are stored locally on this device. Rembrandt does not yet calculate independent ETAs or rank route alternatives.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
     }
