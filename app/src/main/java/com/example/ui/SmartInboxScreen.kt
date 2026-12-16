@@ -67,12 +67,12 @@ fun SmartInboxScreen(
 
     Column(
         modifier = modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text("Smart Inbox", style = MaterialTheme.typography.headlineMedium)
             Text(
-                "A working queue for conversations, not just notifications. Open any item to review and update it.",
+                "Conversations, gently sorted by what needs attention.",
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
             )
@@ -112,7 +112,7 @@ fun SmartInboxScreen(
         }
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             items(visible, key = { it.key }) { conversation ->
                 Card(
@@ -122,8 +122,8 @@ fun SmartInboxScreen(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
                 ) {
                     Column(
-                        modifier = Modifier.fillMaxWidth().padding(14.dp),
-                        verticalArrangement = Arrangement.spacedBy(7.dp)
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 12.dp),
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
                     ) {
                         Row(
                             modifier = Modifier.fillMaxWidth(),
@@ -163,7 +163,7 @@ fun SmartInboxScreen(
                                 Text("• $commitment", style = MaterialTheme.typography.bodySmall, maxLines = 2)
                             }
                         }
-                        Text("Open conversation  →", style = MaterialTheme.typography.labelMedium,
+                        Text("View conversation", style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary)
                     }
                 }
