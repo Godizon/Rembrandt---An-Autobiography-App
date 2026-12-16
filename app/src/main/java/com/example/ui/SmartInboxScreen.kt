@@ -111,7 +111,29 @@ fun SmartInboxScreen(
             modifier = Modifier.weight(1f).fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            items(visible, key = { it.key }) { conversation ->
+            visible.groupBy { it.sources.firstOrNull()?.toStudioSourceLabel() ?: "Other app" }
+                .toSortedMap()
+                .forEach { (appName, appConversations) ->
+                    item(key = "source-heading:$appName") {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            StudioAppMark(appName, size = 30.dp)
+                            Text(
+                                appName.uppercase(Locale.getDefault()),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.tertiary
+                            )
+                            Text(
+                                "${appConversations.size}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                    items(appConversations, key = { it.key }) { conversation ->
                 Card(
                     modifier = Modifier.fillMaxWidth().animateContentSize().clickable {
                         openedConversation = conversation
@@ -163,6 +185,8 @@ fun SmartInboxScreen(
                         }
                         Text("View conversation", style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary)
+                    }
+                }
                     }
                 }
             }
