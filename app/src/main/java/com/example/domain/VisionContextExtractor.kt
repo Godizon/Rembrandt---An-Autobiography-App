@@ -43,6 +43,7 @@ object VisionContextExtractor {
             .filterNot { line -> chromePatterns.any { it.matches(line) } }
             .distinctBy { it.lowercase() }
             .take(100)
+            .toList()
 
         val cleaned = lines.joinToString("\n")
         val screenType = classify(cleaned)
