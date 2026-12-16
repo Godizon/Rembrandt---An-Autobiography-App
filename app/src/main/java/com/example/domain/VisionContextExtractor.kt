@@ -44,7 +44,6 @@ object VisionContextExtractor {
             .distinctBy { it.lowercase() }
             .take(100)
             .toList()
-            .toList()
 
         val cleaned = lines.joinToString("\n")
         val screenType = classify(cleaned)
