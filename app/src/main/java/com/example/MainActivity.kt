@@ -361,7 +361,13 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
                                 },
                                 label = {
                                     Text(
-                                        text = when (dest) {\n                                            RembrandtRoute.COMMAND -> "Today"\n                                            RembrandtRoute.TIMELINE -> "Journal"\n                                            RembrandtRoute.SMART_INBOX -> "Smart"\n                                            RembrandtRoute.INBOX -> "Vault"\n                                            else -> stringResource(dest.labelRes)\n                                        },
+                                        text = when (dest) {
+                                            RembrandtRoute.COMMAND -> "Today"
+                                            RembrandtRoute.TIMELINE -> "Journal"
+                                            RembrandtRoute.SMART_INBOX -> "Smart"
+                                            RembrandtRoute.INBOX -> "Vault"
+                                            else -> stringResource(dest.labelRes)
+                                        },
                                         maxLines = 1,
                                         textAlign = TextAlign.Center
                                     )
