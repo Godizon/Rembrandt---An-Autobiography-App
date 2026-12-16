@@ -228,6 +228,7 @@ fun InboxScreen(
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("MEMORY STUDIO · VAULT", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
                 Text("SMS & Gmail Vault", style = MaterialTheme.typography.displaySmall)
                 Text(
                     text = "Scan past SMS for bank transactions and promos, or categorize Gmail by sender and genre.",
