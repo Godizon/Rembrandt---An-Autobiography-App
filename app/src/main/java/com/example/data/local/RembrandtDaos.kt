@@ -105,6 +105,9 @@ interface NotificationDao {
         dayKey: String
     )
 
+    @Query("UPDATE captured_notifications SET wasSwipedAway = 1 WHERE id = :id")
+    suspend fun archiveFromSmartInbox(id: String)
+
     @Query("UPDATE captured_notifications SET isReplied = 1 WHERE id = :id")
     suspend fun markReplied(id: String)
 
