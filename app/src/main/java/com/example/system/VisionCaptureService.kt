@@ -35,7 +35,8 @@ class VisionCaptureService : Service() {
     private var imageReader: ImageReader? = null
     private var workerThread: HandlerThread? = null
     private var workerHandler: Handler? = null
-    private val recognizer by lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
+    private val recognizerDelegate = lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
+    private val recognizer by recognizerDelegate
     private val isReleasing = AtomicBoolean(false)
     private var lastOcrAt = 0L
     private var projectionCallback: MediaProjection.Callback? = null
@@ -210,7 +211,7 @@ class VisionCaptureService : Service() {
             imageReader = null
             projection?.stop()
             projection = null
-            if (::recognizer.isInitialized) recognizer.close()
+            if (recognizerDelegate.isInitialized()) recognizer.close()
             workerThread?.quitSafely()
             workerThread = null
             workerHandler = null
