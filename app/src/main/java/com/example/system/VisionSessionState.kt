@@ -23,6 +23,10 @@ object VisionSessionState {
         if (text.isNotBlank()) _recognizedText.value = text.take(6000)
     }
 
+    fun clearText() {
+        _recognizedText.value = ""
+    }
+
     fun failed(message: String) {
         _isRunning.value = false
         _status.value = message
