@@ -28,6 +28,7 @@ import com.example.data.local.KnowledgeNodeEntity
 import com.example.data.local.KnowledgeEdgeEntity
 import com.example.data.local.SmsRecordEntity
 import com.example.data.local.RembrandtRepository
+import com.example.domain.ContextualActionRouter
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -94,6 +95,12 @@ fun PetrichorCommandCentreScreen(
                     Text(sender, style = MaterialTheme.typography.titleMedium)
                     Text(rows.first().contentText.take(240), style = MaterialTheme.typography.bodyMedium)
                     Text("${rows.size} captured notification(s) · ${SimpleDateFormat("d MMM, h:mm a", Locale.getDefault()).format(Date(rows.first().timestamp))}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    val latest = rows.first()
+                    val suggestion = ContextualActionRouter.suggest(latest)
+                    suggestion?.let { action ->
+                        Text(action.explanation, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        TextButton(onClick = { onAskPetrichor(action.prompt) }) { Text(action.label) }
+                    }
                     TextButton(onClick = { onAskPetrichor("Summarise my recent conversation with $sender and identify open questions or follow-ups.") }) { Text("Summarise conversation") }
                 }
             }
