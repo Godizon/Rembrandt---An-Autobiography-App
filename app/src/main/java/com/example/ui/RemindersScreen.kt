@@ -2,6 +2,9 @@ package com.example.ui
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
+import android.content.Intent
+import android.provider.AlarmClock
+import android.widget.Toast
 import androidx.compose.animation.expandVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -55,17 +58,24 @@ fun RemindersScreen(modifier: Modifier = Modifier) {
 
     Column(modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text("Reminders", style = MaterialTheme.typography.headlineMedium)
-                Text("A quiet list of what you asked to remember.",
-                    style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        StudioScreenHeader(
+            eyebrow = "MEMORY STUDIO · TIME",
+            title = "Reminders",
+            description = "A quiet list of what you asked to remember.",
+            trailing = {
+                androidx.compose.material3.OutlinedButton(onClick = {
+                    try {
+                        context.startActivity(Intent(AlarmClock.ACTION_SET_ALARM).putExtra(AlarmClock.EXTRA_SKIP_UI, false))
+                    } catch (_: Exception) {
+                        Toast.makeText(context, "No clock app is available to set an alarm.", Toast.LENGTH_SHORT).show()
+                    }
+                }) {
+                    Icon(Icons.Rounded.Alarm, contentDescription = null, modifier = Modifier.size(18.dp))
+                    androidx.compose.foundation.layout.Spacer(Modifier.size(6.dp))
+                    Text("Add alarm")
+                }
             }
-            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.tertiaryContainer) {
-                Icon(Icons.Rounded.Alarm, contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onTertiaryContainer, modifier = Modifier.padding(11.dp).size(23.dp))
-            }
-        }
+        )
         if (reminders.isEmpty()) {
             AnimatedVisibility(visible = true, enter = fadeIn() + expandVertically()) {
                 Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
