@@ -29,7 +29,6 @@ import com.example.data.local.currentDayKey
 import com.example.data.local.RembrandtRepository
 import com.example.data.local.SplitMode
 import com.example.domain.LocalJournalSummarizer
-import java.util.UUID
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
