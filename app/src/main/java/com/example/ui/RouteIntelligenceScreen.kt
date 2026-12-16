@@ -81,13 +81,17 @@ fun RouteIntelligenceScreen(modifier: Modifier = Modifier) {
                     singleLine = true
                 )
                 Text("Travel mode", style = MaterialTheme.typography.titleSmall)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    RouteTravelMode.entries.forEach { option ->
-                        FilterChip(
-                            selected = mode == option,
-                            onClick = { mode = option },
-                            label = { Text(option.label) }
-                        )
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    RouteTravelMode.entries.chunked(2).forEach { rowOptions ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            rowOptions.forEach { option ->
+                                FilterChip(
+                                    selected = mode == option,
+                                    onClick = { mode = option },
+                                    label = { Text(option.label) }
+                                )
+                            }
+                        }
                     }
                 }
                 error?.let {
