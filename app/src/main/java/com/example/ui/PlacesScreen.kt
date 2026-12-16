@@ -102,29 +102,18 @@ fun PlacesScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text("Place Reminders", style = MaterialTheme.typography.displaySmall)
-                    Text(
-                        text = "Search actual map spots, shops, or landmarks to trigger overlay reminders or alarms when you arrive.",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
+            StudioScreenHeader(
+                eyebrow = "MEMORY STUDIO · PLACES",
+                title = "Places",
+                description = "Remember what matters when you arrive somewhere.",
+                trailing = {
+                    Button(onClick = { showAddDialog = true }, modifier = Modifier.testTag("add_place_task_button")) {
+                        Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(Modifier.width(4.dp))
+                        Text("New")
+                    }
                 }
-                Spacer(Modifier.width(8.dp))
-                Button(
-                    onClick = { showAddDialog = true },
-                    modifier = Modifier.testTag("add_place_task_button")
-                ) {
-                    Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(4.dp))
-                    Text("New")
-                }
-            }
+            )
         }
 
         if (placeTasks.isEmpty()) {
