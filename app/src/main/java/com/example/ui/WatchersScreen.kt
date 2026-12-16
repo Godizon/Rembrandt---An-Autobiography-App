@@ -146,12 +146,11 @@ fun WatchersScreen(
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Watchers & Splits", style = MaterialTheme.typography.displaySmall)
-                Text(
-                    text = "Configure WhatsApp/Gmail reply nudges and automatic UPI payment split overlays.",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                StudioScreenHeader(
+                    eyebrow = "MEMORY STUDIO · WATCHERS",
+                    title = "Watchers",
+                    description = "Keep track of replies, people and shared expenses."
                 )
                 SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
                     WatchersTab.entries.forEachIndexed { idx, tab ->
