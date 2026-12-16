@@ -168,6 +168,9 @@ class RembrandtRepository(
     fun observeNotificationsForDay(dayKey: String): Flow<List<CapturedNotificationEntity>> =
         db.notificationDao().observeNotificationsForDay(dayKey)
 
+    fun observeAllRecentNotifications(): Flow<List<CapturedNotificationEntity>> =
+        db.notificationDao().observeAllRecentNotifications()
+
     fun observeUnrepliedMessages(): Flow<List<CapturedNotificationEntity>> =
         db.notificationDao().observeUnrepliedMessages()
 
