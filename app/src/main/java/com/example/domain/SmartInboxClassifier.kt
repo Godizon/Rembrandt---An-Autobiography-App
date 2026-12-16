@@ -126,7 +126,13 @@ object SmartInboxClassifier {
             SmartInboxCategory.INFORMATIONAL to 1
         )
 
-        return entries.groupBy { entry ->
+        val uniqueEntries = entries.distinctBy { entry ->
+            val normalizedSender = entry.sender.trim().lowercase(Locale.ROOT).replace(Regex("\\s+"), " ")
+            val normalizedText = entry.text.trim().lowercase(Locale.ROOT).replace(Regex("\\s+"), " ")
+            "$normalizedSender|$normalizedText"
+        }
+
+        return uniqueEntries.groupBy { entry ->
             entry.sender.trim().lowercase(Locale.ROOT).replace(Regex("\\s+"), " ")
         }.map { (key, rows) ->
             val latest = rows.maxByOrNull { it.timestamp }!!
