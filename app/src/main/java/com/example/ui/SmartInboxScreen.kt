@@ -169,59 +169,33 @@ fun SmartInboxScreen(
     }
 
     openedConversation?.let { conversation ->
-        AlertDialog(
-            onDismissRequest = { openedConversation = null },
-            title = {
-                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(conversation.sender, style = MaterialTheme.typography.titleLarge)
-                    Text(conversation.category.label, style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.primary)
-                }
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.widthIn(max = 520.dp)) {
-                    Text("Recent messages", style = MaterialTheme.typography.labelLarge)
-                    conversation.messageExcerpts.forEach { excerpt ->
-                        Surface(color = MaterialTheme.colorScheme.surfaceContainerLow,
-                            shape = MaterialTheme.shapes.medium) {
-                            Text(excerpt, modifier = Modifier.fillMaxWidth().padding(10.dp),
-                                style = MaterialTheme.typography.bodyMedium)
-                        }
+        StudioMemoryDetailSheet(
+            title = conversation.sender,
+            category = conversation.category.label,
+            source = conversation.sources.joinToString(),
+            timestamp = dateFormat.format(Date(conversation.timestamp)),
+            onDismiss = { openedConversation = null },
+            content = {
+                Text("RECENT MESSAGES", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.tertiary)
+                conversation.messageExcerpts.forEach { excerpt ->
+                    Surface(color = MaterialTheme.colorScheme.surfaceContainerLow, shape = MaterialTheme.shapes.medium) {
+                        Text(excerpt, modifier = Modifier.fillMaxWidth().padding(12.dp), style = MaterialTheme.typography.bodyMedium)
                     }
-                    if (conversation.commitments.isNotEmpty()) {
-                        Text("Possible promises & commitments", style = MaterialTheme.typography.labelLarge)
-                        conversation.commitments.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
-                    }
-                    Text(
-                        if (conversation.notificationIds.isEmpty())
-                            "Actions for this source are limited. Connect its supported account or notification access to manage it here."
-                        else "Changes are saved on this device.",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
                 }
+                if (conversation.commitments.isNotEmpty()) {
+                    Text("Possible promises & commitments", style = MaterialTheme.typography.labelLarge)
+                    conversation.commitments.forEach { Text("• $it", style = MaterialTheme.typography.bodySmall) }
+                }
+                Text(if (conversation.notificationIds.isEmpty()) "Actions for this source are limited. Connect its supported account or notification access to manage it here." else "Changes are saved on this device.", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             },
-            confirmButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    TextButton(onClick = {
-                        onMarkReplied(conversation.notificationIds)
-                        openedConversation = null
-                    }, enabled = conversation.notificationIds.isNotEmpty()) { Text("I replied") }
-                    Button(onClick = {
-                        onArchive(conversation.notificationIds)
-                        openedConversation = null
-                    }, enabled = conversation.notificationIds.isNotEmpty()) { Text("Mark handled") }
-                }
+            tertiaryAction = {
+                TextButton(onClick = { onMarkReplied(conversation.notificationIds); openedConversation = null }, enabled = conversation.notificationIds.isNotEmpty()) { Text("I replied") }
             },
-            dismissButton = {
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    TextButton(onClick = {
-                        onSnooze(conversation.notificationIds, 60L * 60L * 1000L)
-                        openedConversation = null
-                    }, enabled = conversation.notificationIds.isNotEmpty()) { Text("Snooze 1h") }
-                    TextButton(onClick = { openedConversation = null }) { Text("Close") }
-                }
+            secondaryAction = {
+                TextButton(onClick = { onSnooze(conversation.notificationIds, 60L * 60L * 1000L); openedConversation = null }, enabled = conversation.notificationIds.isNotEmpty()) { Text("Snooze 1h") }
+            },
+            primaryAction = {
+                Button(onClick = { onArchive(conversation.notificationIds); openedConversation = null }, enabled = conversation.notificationIds.isNotEmpty()) { Text("Mark handled") }
             }
         )
     }
