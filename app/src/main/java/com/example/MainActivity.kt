@@ -19,6 +19,8 @@ import androidx.compose.material.icons.outlined.Inbox
 import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Place
+import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -27,6 +29,8 @@ import androidx.compose.material.icons.rounded.Inbox
 import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Place
+import androidx.compose.material.icons.rounded.Map
+import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material3.DropdownMenu
@@ -69,10 +73,13 @@ import com.example.ui.PetrichorScreen
 import com.example.ui.PetrichorCommandCentreScreen
 import com.example.ui.PendingUpiDraft
 import com.example.ui.PlacesScreen
+import com.example.ui.RouteIntelligenceScreen
 import com.example.ui.RemindersScreen
 import com.example.ui.QuickCaptureSheet
 import com.example.ui.RembrandtViewModel
 import com.example.ui.SettingsScreen
+import com.example.ui.SmartInboxScreen
+import com.example.ui.VisionScreen
 import com.example.ui.TimelineScreen
 import com.example.ui.UpiSplitSheet
 import com.example.ui.WatchersScreen
@@ -92,6 +99,9 @@ private enum class RembrandtRoute(
     WATCHERS("watchers", R.string.tab_watchers, Icons.Rounded.NotificationsActive, Icons.Outlined.NotificationsActive),
     REMINDERS("reminders", R.string.tab_reminders, Icons.Rounded.Alarm, Icons.Outlined.Alarm),
     PLACES("places", R.string.tab_places, Icons.Rounded.Place, Icons.Outlined.Place),
+    ROUTES("routes", R.string.tab_routes, Icons.Rounded.Map, Icons.Outlined.Map),
+    SMART_INBOX("smart_inbox", R.string.tab_smart_inbox, Icons.Rounded.Inbox, Icons.Outlined.Inbox),
+    VISION("vision", R.string.tab_vision, Icons.Rounded.Visibility, Icons.Outlined.Visibility),
     SETTINGS("settings", R.string.tab_settings, Icons.Rounded.Tune, Icons.Outlined.Tune)
 }
 
@@ -194,6 +204,7 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
     val digest by viewModel.digest.collectAsStateWithLifecycle()
     val memories by viewModel.memories.collectAsStateWithLifecycle()
     val dayNotifications by viewModel.dayNotifications.collectAsStateWithLifecycle()
+    val allRecentNotifications by viewModel.allRecentNotifications.collectAsStateWithLifecycle()
     val unrepliedMessages by viewModel.unrepliedMessages.collectAsStateWithLifecycle()
     val watchRules by viewModel.watchRules.collectAsStateWithLifecycle()
     val expenses by viewModel.expenses.collectAsStateWithLifecycle()
@@ -300,7 +311,7 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
                             RembrandtRoute.COMMAND,
                             RembrandtRoute.TIMELINE,
                             RembrandtRoute.INBOX,
-                            RembrandtRoute.WATCHERS
+                            RembrandtRoute.SMART_INBOX
                         )
                         primaryDestinations.forEach { dest ->
                             val selected = currentRoute == dest.route
@@ -325,6 +336,10 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
                         }
                         val moreSelected = currentRoute == RembrandtRoute.REMINDERS.route ||
                             currentRoute == RembrandtRoute.PLACES.route ||
+                            currentRoute == RembrandtRoute.ROUTES.route ||
+                            currentRoute == RembrandtRoute.SMART_INBOX.route ||
+                            currentRoute == RembrandtRoute.WATCHERS.route ||
+                            currentRoute == RembrandtRoute.VISION.route ||
                             currentRoute == RembrandtRoute.SETTINGS.route
                             NavigationBarItem(
                                 selected = moreSelected,
@@ -343,8 +358,11 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
                                 onDismissRequest = { showMoreNavigation = false }
                             ) {
                                 listOf(
+                                    RembrandtRoute.WATCHERS to "Watchers",
                                     RembrandtRoute.REMINDERS to "Reminders",
                                     RembrandtRoute.PLACES to "Places",
+                                    RembrandtRoute.ROUTES to "Route Intelligence",
+                                    RembrandtRoute.VISION to "Rembrandt Vision",
                                     RembrandtRoute.SETTINGS to "Settings"
                                 ).forEach { (dest, label) ->
                                     DropdownMenuItem(
@@ -516,6 +534,16 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
                         )
                     }
                     composable(RembrandtRoute.REMINDERS.route) { RemindersScreen() }
+                    composable(RembrandtRoute.ROUTES.route) { RouteIntelligenceScreen(savedPlaces = placeTasks) }
+                    composable(RembrandtRoute.SMART_INBOX.route) {
+                        SmartInboxScreen(notifications = allRecentNotifications, emails = gmailMessages, smsRecords = smsRecords)
+                    }
+                    composable(RembrandtRoute.VISION.route) {
+                        VisionScreen(onAskPetrichor = { prompt ->
+                            navController.navigate(ROUTE_PETRICHOR) { launchSingleTop = true }
+                            viewModel.sendPetrichorMessage(prompt)
+                        })
+                    }
                     composable(RembrandtRoute.PLACES.route) {
                         PlacesScreen(
                             placeTasks = placeTasks,

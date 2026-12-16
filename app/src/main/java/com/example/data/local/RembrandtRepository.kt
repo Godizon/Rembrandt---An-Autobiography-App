@@ -33,6 +33,41 @@ class RembrandtRepository(
         db.petrichorEventDao().updateStatus(id, status)
     }
 
+    suspend fun dismissEventFromNotification(sourceId: String) = withContext(Dispatchers.IO) {
+        db.petrichorEventDao().findBySourceId(sourceId)?.let { event ->
+            db.petrichorEventDao().updateStatus(event.id, "DISMISSED")
+        }
+    }
+
+    suspend fun saveConfirmedEventFromNotification(
+        sourceId: String,
+        title: String,
+        details: String,
+        sourceApp: String,
+        startAt: Long
+    ) = withContext(Dispatchers.IO) {
+        val now = System.currentTimeMillis()
+        val existing = db.petrichorEventDao().findBySourceId(sourceId)
+        val event = existing?.copy(
+            title = title.ifBlank { existing.title },
+            details = details,
+            startAt = startAt,
+            status = "CONFIRMED",
+            updatedAt = now
+        ) ?: PetrichorEventEntity(
+            title = title,
+            details = details,
+            startAt = startAt,
+            sourceApp = sourceApp,
+            sourceId = sourceId,
+            status = "CONFIRMED",
+            confidence = 1f,
+            createdAt = now,
+            updatedAt = now
+        )
+        db.petrichorEventDao().upsert(event)
+    }
+
     suspend fun confirmRecurringPayment(id: String, confirmed: Boolean) = withContext(Dispatchers.IO) {
         db.recurringPaymentDao().setConfirmed(id, confirmed)
     }
@@ -138,6 +173,9 @@ class RembrandtRepository(
 
     fun observeNotificationsForDay(dayKey: String): Flow<List<CapturedNotificationEntity>> =
         db.notificationDao().observeNotificationsForDay(dayKey)
+
+    fun observeAllRecentNotifications(): Flow<List<CapturedNotificationEntity>> =
+        db.notificationDao().observeAllRecentNotifications()
 
     fun observeUnrepliedMessages(): Flow<List<CapturedNotificationEntity>> =
         db.notificationDao().observeUnrepliedMessages()
