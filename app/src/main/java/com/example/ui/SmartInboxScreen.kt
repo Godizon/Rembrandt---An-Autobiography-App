@@ -107,86 +107,82 @@ fun SmartInboxScreen(
                 }
             }
         }
+        val groupedConversations = visible.groupBy {
+            it.sources.firstOrNull()?.toStudioSourceLabel() ?: "Other app"
+        }
+        val firstConversationByApp = groupedConversations.mapValues { (_, rows) -> rows.firstOrNull()?.key }
         LazyColumn(
             modifier = Modifier.weight(1f).fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
-            visible.groupBy { it.sources.firstOrNull()?.toStudioSourceLabel() ?: "Other app" }
-                .toSortedMap()
-                .forEach { (appName, appConversations) ->
-                    item(key = "source-heading:$appName") {
+            items(visible, key = { it.key }) { conversation ->
+                val appName = conversation.sources.firstOrNull()?.toStudioSourceLabel() ?: "Other app"
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (firstConversationByApp[appName] == conversation.key) {
                         Row(
                             modifier = Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             StudioAppMark(appName, size = 30.dp)
-                            Text(
-                                appName.uppercase(Locale.getDefault()),
+                            Text(appName.uppercase(Locale.getDefault()),
                                 style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.tertiary
-                            )
-                            Text(
-                                "${appConversations.size}",
+                                color = MaterialTheme.colorScheme.tertiary)
+                            Text("${groupedConversations[appName]?.size ?: 0}",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
                         }
                     }
-                    items(appConversations, key = { it.key }) { conversation ->
-                Card(
-                    modifier = Modifier.fillMaxWidth().animateContentSize().clickable {
-                        openedConversation = conversation
-                    },
-                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
-                ) {
-                    Column(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    Card(
+                        modifier = Modifier.fillMaxWidth().animateContentSize().clickable {
+                            openedConversation = conversation
+                        },
+                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)
                     ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.Top
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(5.dp)
                         ) {
-                            StudioAppMark(conversation.sources.firstOrNull() ?: "Other app")
-                            Text(conversation.sender, modifier = Modifier.weight(1f),
-                                style = MaterialTheme.typography.titleMedium, maxLines = 2)
-                            Surface(color = MaterialTheme.colorScheme.secondaryContainer,
-                                shape = MaterialTheme.shapes.small) {
-                                Text(conversation.category.label,
-                                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                verticalAlignment = Alignment.Top
+                            ) {
+                                StudioAppMark(appName)
+                                Text(conversation.sender, modifier = Modifier.weight(1f),
+                                    style = MaterialTheme.typography.titleMedium, maxLines = 2)
+                                Surface(color = MaterialTheme.colorScheme.secondaryContainer,
+                                    shape = MaterialTheme.shapes.small) {
+                                    Text(conversation.category.label,
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSecondaryContainer)
+                                }
+                            }
+                            Text(conversation.preview, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
+                            Row(verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text("${conversation.messageCount} updates", style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text("·", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(conversation.sources.joinToString { it.toStudioSourceLabel() },
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSecondaryContainer)
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant, maxLines = 1)
+                                Text("·", color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(dateFormat.format(Date(conversation.timestamp)),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
                             }
-                        }
-                        Text(conversation.preview, style = MaterialTheme.typography.bodyMedium, maxLines = 2)
-                        Row(verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text("${conversation.messageCount} updates",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("·", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(conversation.sources.joinToString { it.toStudioSourceLabel() },
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1)
-                            Text("·", color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text(dateFormat.format(Date(conversation.timestamp)),
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                        }
-                        if (conversation.commitments.isNotEmpty()) {
-                            Text("Possible commitments", style = MaterialTheme.typography.labelMedium,
+                            if (conversation.commitments.isNotEmpty()) {
+                                Text("Possible commitments", style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.primary)
+                                conversation.commitments.take(2).forEach { commitment ->
+                                    Text("• $commitment", style = MaterialTheme.typography.bodySmall, maxLines = 2)
+                                }
+                            }
+                            Text("View conversation", style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary)
-                            conversation.commitments.take(2).forEach { commitment ->
-                                Text("• $commitment", style = MaterialTheme.typography.bodySmall, maxLines = 2)
-                            }
                         }
-                        Text("View conversation", style = MaterialTheme.typography.labelSmall,
-                            color = MaterialTheme.colorScheme.primary)
-                    }
-                }
                     }
                 }
             }
