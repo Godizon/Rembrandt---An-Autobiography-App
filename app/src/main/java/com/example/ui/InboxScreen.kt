@@ -453,7 +453,11 @@ fun InboxScreen(
                     )
                 }
             }
-        } else if (activeTab == 1) {
+        } else if (activeTab == 1 || activeTab == 3) {
+            val sourceMessages = gmailMessages.filter { mail ->
+                val isChat = mail.subject.trimStart().startsWith("Chat", ignoreCase = true) && mail.subject.contains("•")
+                if (activeTab == 3) isChat else !isChat
+            }
             item {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
@@ -470,10 +474,10 @@ fun InboxScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text("Gmail Reader & Categorizer", style = MaterialTheme.typography.titleLarge)
+                                Text(if (activeTab == 3) "Google Chat Archive" else "Gmail Reader & Categorizer", style = MaterialTheme.typography.titleLarge)
                                 Text(
                                     text = gmailSyncStatus
-                                        ?: "Tap any email to read inside Rembrandt, change genre, or mark Promo/Spam.",
+                                        ?: if (activeTab == 3) "Chat conversations delivered through Gmail, kept separate from email." else "Tap any email to read inside Rembrandt, change genre, or mark Promo/Spam.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -506,7 +510,7 @@ fun InboxScreen(
                             FilterChip(
                                 selected = gmailViewBySender,
                                 onClick = { gmailViewBySender = true },
-                                label = { Text("By Sender (${gmailMessages.map { it.senderEmail }.distinct().size})") }
+                                label = { Text("By Sender (${sourceMessages.map { it.senderEmail }.distinct().size})") }
                             )
                             FilterChip(
                                 selected = showGmailSetupHelp,
@@ -632,11 +636,11 @@ fun InboxScreen(
                                 FilterChip(
                                     selected = selectedGenre == null,
                                     onClick = { selectedGenre = null },
-                                    label = { Text("All (${gmailMessages.size})") }
+                                    label = { Text("All (${sourceMessages.size})") }
                                 )
                             }
                             items(EmailGenre.entries) { genre ->
-                                val count = gmailMessages.count { it.genre == genre.name }
+                                val count = sourceMessages.count { it.genre == genre.name }
                                 FilterChip(
                                     selected = selectedGenre == genre,
                                     onClick = { selectedGenre = if (selectedGenre == genre) null else genre },
@@ -648,7 +652,7 @@ fun InboxScreen(
                 }
             }
 
-            val filteredEmails = gmailMessages
+            val filteredEmails = sourceMessages
                 .filter { mail ->
                     val matchesGenre = gmailViewBySender || selectedGenre == null || mail.genre == selectedGenre?.name
                     val q = gmailSearch.trim().lowercase(Locale.ROOT)
@@ -667,8 +671,8 @@ fun InboxScreen(
             if (filteredEmails.isEmpty()) {
                 item {
                     EmptyVaultCard(
-                        title = if (gmailMessages.isEmpty()) "No Gmail threads categorized yet" else "No emails match",
-                        body = if (gmailMessages.isEmpty()) {
+                        title = if (sourceMessages.isEmpty()) "No Gmail threads categorized yet" else "No emails match",
+                        body = if (sourceMessages.isEmpty()) {
                             "Tap Sync above to connect your Gmail inbox, or trigger a sample Gmail thread in Settings."
                         } else {
                             "Adjust your genre filter or search term."
