@@ -40,15 +40,28 @@ class VisionCaptureService : Service() {
     private val isReleasing = AtomicBoolean(false)
     private val isOcrInFlight = AtomicBoolean(false)
     private var lastOcrAt = 0L
+    @Volatile private var capturePaused = true
     private var projectionCallback: MediaProjection.Callback? = null
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == ACTION_STOP) {
-            releaseCapture(markStopped = true)
-            stopSelf()
-            return START_NOT_STICKY
+        when (intent?.action) {
+            ACTION_STOP -> {
+                releaseCapture(markStopped = true)
+                stopSelf()
+                return START_NOT_STICKY
+            }
+            ACTION_PAUSE -> {
+                capturePaused = true
+                VisionSessionState.paused()
+                return START_NOT_STICKY
+            }
+            ACTION_RESUME -> {
+                capturePaused = false
+                VisionSessionState.resumed()
+                return START_NOT_STICKY
+            }
         }
         if (projection != null) return START_NOT_STICKY
 
@@ -149,7 +162,8 @@ class VisionCaptureService : Service() {
                 stopSelf()
                 return
             }
-            VisionSessionState.started()
+            capturePaused = true
+            VisionSessionState.started(paused = true)
         } catch (error: SecurityException) {
             VisionSessionState.failed("Android denied screen capture: ${error.message ?: "permission error"}.")
             releaseCapture()
@@ -167,6 +181,11 @@ class VisionCaptureService : Service() {
         } catch (_: Exception) {
             null
         } ?: return
+
+        if (capturePaused || isReleasing.get()) {
+            image.close()
+            return
+        }
 
         val now = System.currentTimeMillis()
         if (now - lastOcrAt < OCR_INTERVAL_MS) {
@@ -247,6 +266,8 @@ class VisionCaptureService : Service() {
     companion object {
         const val ACTION_START = "com.example.rembrandt.VISION_START"
         const val ACTION_STOP = "com.example.rembrandt.VISION_STOP"
+        const val ACTION_PAUSE = "com.example.rembrandt.VISION_PAUSE"
+        const val ACTION_RESUME = "com.example.rembrandt.VISION_RESUME"
         const val EXTRA_RESULT_CODE = "vision_result_code"
         const val EXTRA_RESULT_DATA = "vision_result_data"
         private const val CHANNEL_ID = "rembrandt_vision_capture"
