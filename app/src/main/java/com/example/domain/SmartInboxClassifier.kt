@@ -85,7 +85,7 @@ object SmartInboxClassifier {
         )
 
         val entries = buildList {
-            notifications.filterNot { it.isSpamOrPromo }.forEach {
+            notifications.filter { it.category == "MESSAGE" || it.category == "EMAIL" }.filterNot { it.isSpamOrPromo }.forEach {
                 add(Entry(
                     sender = it.senderOrTitle.ifBlank { it.appLabel.ifBlank { "Unknown sender" } },
                     text = it.contentText,
