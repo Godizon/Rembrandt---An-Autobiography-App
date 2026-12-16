@@ -94,7 +94,7 @@ object SmartInboxClassifier {
                     sender = it.senderOrTitle.ifBlank { it.appLabel.ifBlank { "Unknown sender" } },
                     text = it.contentText,
                     timestamp = it.timestamp,
-                    source = it.appLabel.ifBlank { it.packageName.toStudioSourceLabel() },
+                    source = it.appLabel.ifBlank { displaySourceLabel(it.packageName) },
                     category = classify(it),
                     groupKey = "notification:" + it.packageName + ":" + it.senderOrTitle.trim().lowercase(Locale.ROOT),
                     notificationId = it.id
@@ -155,6 +155,23 @@ object SmartInboxClassifier {
             compareByDescending<SmartInboxConversation> { rank[it.category] ?: 0 }
                 .thenByDescending { it.timestamp }
         )
+    }
+
+
+    private fun displaySourceLabel(packageName: String): String {
+        val value = packageName.lowercase(Locale.ROOT)
+        return when {
+            "whatsapp" in value -> "WhatsApp"
+            "telegram" in value -> "Telegram"
+            "instagram" in value -> "Instagram"
+            "facebook" in value -> "Facebook"
+            "com.google.android.gm" in value -> "Gmail"
+            "messaging" in value -> "Messages"
+            "microsoft.teams" in value -> "Teams"
+            "slack" in value -> "Slack"
+            packageName.isBlank() -> "Other app"
+            else -> packageName.substringAfterLast('.').replaceFirstChar { it.uppercase() }.ifBlank { "Other app" }
+        }
     }
 
     private fun isSystemStatusNotification(text: String, sender: String, app: String): Boolean {
