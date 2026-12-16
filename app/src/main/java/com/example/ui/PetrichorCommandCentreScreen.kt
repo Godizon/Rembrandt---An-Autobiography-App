@@ -106,6 +106,23 @@ fun PetrichorCommandCentreScreen(
             }
         }
         item {
+            SectionHeading("Actionable email follow-ups")
+            Text("Only emails classified as work-actionable are considered. Review suggestions before doing anything.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        items(emails.sortedByDescending { it.timestamp }.filter { ContextualActionRouter.suggest(it) != null }.take(8), key = { "email-action:" + it.id }) { email ->
+            val action = ContextualActionRouter.suggest(email)
+            if (action != null) {
+                Card {
+                    Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(email.subject.ifBlank { "Email from ${email.senderName}" }, style = MaterialTheme.typography.titleMedium)
+                        Text(email.senderName, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        Text(action.explanation, style = MaterialTheme.typography.bodySmall)
+                        TextButton(onClick = { onAskPetrichor(action.prompt) }) { Text(action.label) }
+                    }
+                }
+            }
+        }
+        item {
             SectionHeading("Persistent knowledge graph")
             SummaryCard("Connected knowledge", "${graphNodes.size} nodes · ${graphEdges.size} evidence links", "What do I know about people, projects, places and decisions connected to Ankur?", onAskPetrichor)
             Text("Links are inferred from saved people, places and explicit memory name matches. Treat them as evidence-backed suggestions, not proof.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
