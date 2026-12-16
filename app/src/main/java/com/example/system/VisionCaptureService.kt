@@ -235,7 +235,7 @@ class VisionCaptureService : Service() {
     }
 
     override fun onDestroy() {
-        releaseCapture()
+        releaseCapture(markStopped = VisionSessionState.isRunning.value)
         super.onDestroy()
     }
 
