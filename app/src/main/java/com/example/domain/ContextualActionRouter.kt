@@ -22,15 +22,15 @@ data class ContextualActionSuggestion(
  */
 object ContextualActionRouter {
     private val replyCue = Regex(
-        """\\b(?:could you|can you|would you|please|let me know|are you free|what do you think|do you have)\\b""",
+        """\b(?:could you|can you|would you|please|let me know|are you free|what do you think|do you have)\b""",
         RegexOption.IGNORE_CASE
     )
     private val commitmentCue = Regex(
-        """\\b(?:i'll|i will|we'll|we will|will send|will share|will call|will get back|follow up|i can send|i can share)\\b""",
+        """\b(?:i'll|i will|we'll|we will|will send|will share|will call|will get back|follow up|i can send|i can share)\b""",
         RegexOption.IGNORE_CASE
     )
     private val timeCue = Regex(
-        """\\b(?:today|tomorrow|tonight|this evening|this morning|by monday|by tuesday|by wednesday|by thursday|by friday|by saturday|by sunday|deadline|due on|at \\d{1,2}(?::\\d{2})?\\s*(?:am|pm))\\b""",
+        """\b(?:today|tomorrow|tonight|this evening|this morning|by monday|by tuesday|by wednesday|by thursday|by friday|by saturday|by sunday|deadline|due on|at \d{1,2}(?::\d{2})?\s*(?:am|pm))\b""",
         RegexOption.IGNORE_CASE
     )
 
