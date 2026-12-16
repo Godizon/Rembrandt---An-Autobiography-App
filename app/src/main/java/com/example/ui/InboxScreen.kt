@@ -650,16 +650,21 @@ fun InboxScreen(
                 }
             }
 
-            val filteredEmails = gmailMessages.filter { mail ->
-                val matchesGenre = gmailViewBySender || selectedGenre == null || mail.genre == selectedGenre?.name
-                val q = gmailSearch.trim().lowercase(Locale.ROOT)
-                val matchesQuery = q.isBlank() ||
-                    mail.senderName.lowercase(Locale.ROOT).contains(q) ||
-                    mail.senderEmail.lowercase(Locale.ROOT).contains(q) ||
-                    mail.senderDomain.lowercase(Locale.ROOT).contains(q) ||
-                    mail.subject.lowercase(Locale.ROOT).contains(q)
-                matchesGenre && matchesQuery
-            }
+            val filteredEmails = gmailMessages
+                .distinctBy { mail ->
+                    listOf(mail.senderEmail, mail.subject, mail.snippet)
+                        .joinToString("|") { it.trim().lowercase(Locale.ROOT).replace(Regex("\\s+"), " ") }
+                }
+                .filter { mail ->
+                    val matchesGenre = gmailViewBySender || selectedGenre == null || mail.genre == selectedGenre?.name
+                    val q = gmailSearch.trim().lowercase(Locale.ROOT)
+                    val matchesQuery = q.isBlank() ||
+                        mail.senderName.lowercase(Locale.ROOT).contains(q) ||
+                        mail.senderEmail.lowercase(Locale.ROOT).contains(q) ||
+                        mail.senderDomain.lowercase(Locale.ROOT).contains(q) ||
+                        mail.subject.lowercase(Locale.ROOT).contains(q)
+                    matchesGenre && matchesQuery
+                }
 
             if (filteredEmails.isEmpty()) {
                 item {
