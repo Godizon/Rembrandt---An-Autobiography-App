@@ -28,6 +28,10 @@ object VisionSessionState {
         _status.value = message
     }
 
+    fun warning(message: String) {
+        _status.value = message
+    }
+
     fun stopped() {
         _isRunning.value = false
         _status.value = "Screen understanding is off."
