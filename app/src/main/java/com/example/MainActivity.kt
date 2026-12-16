@@ -20,6 +20,7 @@ import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.material.icons.outlined.NotificationsActive
 import androidx.compose.material.icons.outlined.Place
 import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material.icons.outlined.Visibility
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AutoAwesome
@@ -29,6 +30,7 @@ import androidx.compose.material.icons.rounded.Alarm
 import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.Place
 import androidx.compose.material.icons.rounded.Map
+import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material3.DropdownMenu
@@ -77,6 +79,7 @@ import com.example.ui.QuickCaptureSheet
 import com.example.ui.RembrandtViewModel
 import com.example.ui.SettingsScreen
 import com.example.ui.SmartInboxScreen
+import com.example.ui.VisionScreen
 import com.example.ui.TimelineScreen
 import com.example.ui.UpiSplitSheet
 import com.example.ui.WatchersScreen
@@ -98,6 +101,7 @@ private enum class RembrandtRoute(
     PLACES("places", R.string.tab_places, Icons.Rounded.Place, Icons.Outlined.Place),
     ROUTES("routes", R.string.tab_routes, Icons.Rounded.Map, Icons.Outlined.Map),
     SMART_INBOX("smart_inbox", R.string.tab_smart_inbox, Icons.Rounded.Inbox, Icons.Outlined.Inbox),
+    VISION("vision", R.string.tab_vision, Icons.Rounded.Visibility, Icons.Outlined.Visibility),
     SETTINGS("settings", R.string.tab_settings, Icons.Rounded.Tune, Icons.Outlined.Tune)
 }
 
@@ -334,6 +338,7 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
                             currentRoute == RembrandtRoute.PLACES.route ||
                             currentRoute == RembrandtRoute.ROUTES.route ||
                             currentRoute == RembrandtRoute.SMART_INBOX.route ||
+                            currentRoute == RembrandtRoute.VISION.route ||
                             currentRoute == RembrandtRoute.SETTINGS.route
                             NavigationBarItem(
                                 selected = moreSelected,
@@ -356,6 +361,7 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
                                     RembrandtRoute.PLACES to "Places",
                                     RembrandtRoute.ROUTES to "Route Intelligence",
                                     RembrandtRoute.SMART_INBOX to "Smart Inbox",
+                                    RembrandtRoute.VISION to "Rembrandt Vision",
                                     RembrandtRoute.SETTINGS to "Settings"
                                 ).forEach { (dest, label) ->
                                     DropdownMenuItem(
@@ -531,6 +537,7 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
                     composable(RembrandtRoute.SMART_INBOX.route) {
                         SmartInboxScreen(notifications = allRecentNotifications, emails = gmailMessages)
                     }
+                    composable(RembrandtRoute.VISION.route) { VisionScreen() }
                     composable(RembrandtRoute.PLACES.route) {
                         PlacesScreen(
                             placeTasks = placeTasks,
