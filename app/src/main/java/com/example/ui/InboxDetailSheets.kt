@@ -153,6 +153,7 @@ fun SmsReaderSheet(
     )
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun EmailReaderSheet(
     email: GmailMessageEntity,
