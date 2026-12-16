@@ -29,6 +29,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -40,7 +41,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import com.example.data.local.PlaceTaskEntity
 import com.example.system.LocationHelper
 import com.example.system.RouteHistoryStore
-import com.example.system.RecentRoute
 import kotlinx.coroutines.launch
 
 private enum class RouteTravelMode(val mapsValue: String, val label: String) {
