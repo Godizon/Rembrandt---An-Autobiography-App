@@ -27,6 +27,7 @@ import com.example.R
 import java.util.concurrent.atomic.AtomicBoolean
 import com.google.mlkit.vision.common.InputImage
 import com.google.mlkit.vision.text.TextRecognition
+import com.google.mlkit.vision.text.TextRecognizer
 import com.google.mlkit.vision.text.latin.TextRecognizerOptions
 
 class VisionCaptureService : Service() {
@@ -35,12 +36,11 @@ class VisionCaptureService : Service() {
     private var imageReader: ImageReader? = null
     private var workerThread: HandlerThread? = null
     private var workerHandler: Handler? = null
-    private val recognizerDelegate = lazy { TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS) }
-    private val recognizer by recognizerDelegate
+    private var recognizer: TextRecognizer? = null
     private val isReleasing = AtomicBoolean(false)
+    private val isOcrInFlight = AtomicBoolean(false)
     private var lastOcrAt = 0L
     private var projectionCallback: MediaProjection.Callback? = null
-    private var recognizerClosed = false
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -117,6 +117,8 @@ class VisionCaptureService : Service() {
             val height = metrics.heightPixels.coerceAtLeast(1)
             val density = metrics.densityDpi
 
+            recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+            lastOcrAt = 0L
             workerThread = HandlerThread("RembrandtVisionOCR").apply { start() }
             val handler = Handler(workerThread!!.looper)
             workerHandler = handler
@@ -173,20 +175,24 @@ class VisionCaptureService : Service() {
         }
         lastOcrAt = now
 
+        if (!isOcrInFlight.compareAndSet(false, true)) { image.close(); return }
         val bitmap = image.toBitmap()
         image.close()
-        if (bitmap == null) return
-
-        recognizer.process(InputImage.fromBitmap(bitmap, 0))
-            .addOnSuccessListener { result ->
-                VisionSessionState.updateText(result.text)
-            }
-            .addOnFailureListener {
-                VisionSessionState.warning("On-device text recognition issue: ${it.message ?: "unknown error"}.")
-            }
-            .addOnCompleteListener {
-                bitmap.recycle()
-            }
+        if (bitmap == null) { isOcrInFlight.set(false); return }
+        val activeRecognizer = recognizer
+        if (activeRecognizer == null || isReleasing.get()) { bitmap.recycle(); isOcrInFlight.set(false); return }
+        try {
+            activeRecognizer.process(InputImage.fromBitmap(bitmap, 0))
+                .addOnSuccessListener { result -> if (!isReleasing.get()) VisionSessionState.updateText(result.text) }
+                .addOnFailureListener { error ->
+                    if (!isReleasing.get()) VisionSessionState.warning("On-device text recognition issue: ${error.message ?: "unknown error"}.")
+                }
+                .addOnCompleteListener { bitmap.recycle(); isOcrInFlight.set(false) }
+        } catch (error: Exception) {
+            bitmap.recycle()
+            isOcrInFlight.set(false)
+            if (!isReleasing.get()) VisionSessionState.warning("On-device text recognition issue: ${error.message ?: "unknown error"}.")
+        }
     }
 
     private fun Image.toBitmap(): Bitmap? {
@@ -219,10 +225,9 @@ class VisionCaptureService : Service() {
             imageReader = null
             projection?.stop()
             projection = null
-            if (recognizerDelegate.isInitialized() && !recognizerClosed) {
-                recognizer.close()
-                recognizerClosed = true
-            }
+            recognizer?.close()
+            recognizer = null
+            isOcrInFlight.set(false)
             workerThread?.quitSafely()
             workerThread = null
             workerHandler = null
