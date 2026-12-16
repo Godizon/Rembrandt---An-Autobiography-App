@@ -17,6 +17,7 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -94,6 +95,11 @@ fun VisionScreen(onAskPetrichor: (String) -> Unit = {}, modifier: Modifier = Mod
                     recognizedText.ifBlank { if (isRunning) "Waiting for readable text…" else "Start a session to inspect screen text." },
                     style = MaterialTheme.typography.bodySmall
                 )
+                if (recognizedText.isNotBlank()) {
+                    TextButton(onClick = VisionSessionState::clearText) {
+                        Text("Clear captured text")
+                    }
+                }
             }
         }
 
