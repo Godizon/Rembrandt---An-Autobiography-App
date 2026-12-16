@@ -290,7 +290,7 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
         Scaffold(
             snackbarHost = { SnackbarHost(snackbarHostState) },
             floatingActionButton = {
-                if (currentRoute == RembrandtRoute.TIMELINE.route) {
+                if (currentRoute == RembrandtRoute.TIMELINE.route || currentRoute == RembrandtRoute.COMMAND.route) {
                     Column(
                         horizontalAlignment = androidx.compose.ui.Alignment.End,
                         verticalArrangement = Arrangement.spacedBy(12.dp)
