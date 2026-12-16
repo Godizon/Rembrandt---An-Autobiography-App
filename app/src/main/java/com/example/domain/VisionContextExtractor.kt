@@ -81,7 +81,7 @@ object VisionContextExtractor {
             sections += VisionTextSection("Visible content", lines.drop(1).ifEmpty { lines }.take(12))
         }
 
-        val details = buildList {
+        val details = buildList<String> {
             lines.forEach { line ->
                 listOf(money, emailAddress, url, dateOrTime).forEach { pattern ->
                     pattern.findAll(line).forEach { match ->
