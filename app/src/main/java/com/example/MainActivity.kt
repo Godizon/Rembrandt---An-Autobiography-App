@@ -537,7 +537,12 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
                     composable(RembrandtRoute.SMART_INBOX.route) {
                         SmartInboxScreen(notifications = allRecentNotifications, emails = gmailMessages, smsRecords = smsRecords)
                     }
-                    composable(RembrandtRoute.VISION.route) { VisionScreen() }
+                    composable(RembrandtRoute.VISION.route) {
+                        VisionScreen(onAskPetrichor = { prompt ->
+                            navController.navigate(ROUTE_PETRICHOR) { launchSingleTop = true }
+                            viewModel.sendPetrichorMessage(prompt)
+                        })
+                    }
                     composable(RembrandtRoute.PLACES.route) {
                         PlacesScreen(
                             placeTasks = placeTasks,
