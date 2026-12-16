@@ -2,6 +2,7 @@ package com.example
 
 import com.example.data.local.CapturedNotificationEntity
 import com.example.data.local.GmailMessageEntity
+import com.example.data.local.NotificationCategory
 import com.example.data.local.SmsRecordEntity
 import com.example.domain.SmartInboxCategory
 import com.example.domain.SmartInboxClassifier
@@ -42,6 +43,7 @@ class SmartInboxClassifierTest {
         val notifications = listOf(
             CapturedNotificationEntity(
                 notificationKey = "thread-1",
+                category = NotificationCategory.MESSAGE.name,
                 senderOrTitle = "Maya Menon",
                 appLabel = "WhatsApp",
                 contentText = "I'll send the revised deck by tomorrow.",
