@@ -69,14 +69,11 @@ fun SmartInboxScreen(
         modifier = modifier.fillMaxSize().padding(horizontal = 18.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text("Smart Inbox", style = MaterialTheme.typography.headlineMedium)
-            Text(
-                "Conversations, gently sorted by what needs attention.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        StudioScreenHeader(
+            title = "Smart Inbox",
+            description = "Conversations, gently sorted by what needs attention.",
+            eyebrow = "MEMORY STUDIO · ATTENTION"
+        )
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(categories, key = { it }) { label ->
                 FilterChip(
