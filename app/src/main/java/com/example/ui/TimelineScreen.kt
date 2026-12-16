@@ -638,7 +638,6 @@ private fun MemoryTimelineCard(
     onDelete: () -> Unit,
     onOpen: () -> Unit
 ) {
-    var bodyExpanded by rememberSaveable(entry.id) { mutableStateOf(false) }
     val type = MemoryType.entries.firstOrNull { it.name == entry.type } ?: MemoryType.NOTE
     val accentColor = when (type) {
         MemoryType.EXPENSE -> MaterialTheme.colorScheme.secondary
@@ -719,14 +718,9 @@ private fun MemoryTimelineCard(
                         text = entry.body,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = if (bodyExpanded) Int.MAX_VALUE else 4,
+                        maxLines = 4,
                         overflow = TextOverflow.Ellipsis
                     )
-                    if (entry.body.length > 220) {
-                        TextButton(onClick = { bodyExpanded = !bodyExpanded }) {
-                            Text(if (bodyExpanded) "Show less" else "Read full memory")
-                        }
-                    }
                 }
 
                 if (!entry.audioPath.isNullOrBlank()) {
