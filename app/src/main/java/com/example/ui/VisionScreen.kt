@@ -83,14 +83,11 @@ fun VisionScreen(onAskPetrichor: (String) -> Unit = {}, modifier: Modifier = Mod
         modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text("Rembrandt Vision", style = MaterialTheme.typography.headlineMedium)
-            Text(
-                "Vision reads another app while Rembrandt is in the background. It pauses automatically when you return to Rembrandt, so it will not read its own interface.",
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant
-            )
-        }
+        StudioScreenHeader(
+            eyebrow = "MEMORY STUDIO · VISION",
+            title = "Rembrandt Vision",
+            description = "Understand what is on your screen, with capture paused whenever Rembrandt is in front."
+        )
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
