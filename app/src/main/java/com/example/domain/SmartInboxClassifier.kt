@@ -94,7 +94,7 @@ object SmartInboxClassifier {
                     sender = it.senderOrTitle.ifBlank { it.appLabel.ifBlank { "Unknown sender" } },
                     text = it.contentText,
                     timestamp = it.timestamp,
-                    source = it.appLabel.ifBlank { it.packageName },
+                    source = it.appLabel.ifBlank { it.packageName.toStudioSourceLabel() },
                     category = classify(it),
                     groupKey = "notification:" + it.packageName + ":" + it.senderOrTitle.trim().lowercase(Locale.ROOT),
                     notificationId = it.id
