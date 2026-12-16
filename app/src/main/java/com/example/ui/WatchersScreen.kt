@@ -7,6 +7,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
@@ -129,6 +130,7 @@ fun WatchersScreen(
     var showPeopleDirectory by remember { mutableStateOf(false) }
     var showBatteryGuideDialog by remember { mutableStateOf(false) }
     var attachTargetExpenseId by remember { mutableStateOf<String?>(null) }
+    var openedWatchRule by remember { mutableStateOf<ContactWatchRuleEntity?>(null) }
 
     val billPhotoPicker = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia()
@@ -357,13 +359,14 @@ fun WatchersScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
-                            Column(modifier = Modifier.weight(1f)) {
+                            Column(modifier = Modifier.weight(1f).clickable { openedWatchRule = rule }) {
                                 Text(rule.contactName, style = MaterialTheme.typography.titleMedium)
                                 Text(
                                     text = "$filterLabel · ${rule.delayMinutes}m grace · $modeLabel",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
+                                Text("View rule", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
                             }
                             Switch(
                                 checked = rule.isEnabled,
@@ -698,6 +701,28 @@ fun WatchersScreen(
                 }
             }
         }
+    }
+
+    openedWatchRule?.let { rule ->
+        val filterLabel = AppFilter.entries.firstOrNull { it.name == rule.appFilter }?.label ?: rule.appFilter
+        val modeLabel = DeliveryMode.entries.firstOrNull { it.name == rule.deliveryMode }?.label ?: rule.deliveryMode
+        StudioMemoryDetailSheet(
+            title = rule.contactName,
+            category = if (rule.isEnabled) "Reply watcher active" else "Reply watcher paused",
+            source = "Watchers · $filterLabel",
+            timestamp = "${rule.delayMinutes} minute grace period",
+            onDismiss = { openedWatchRule = null },
+            content = {
+                Text("HOW THIS WATCHER WORKS", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
+                Text("Rembrandt watches matching $filterLabel notifications for this contact, group or sender. If no reply is detected within ${rule.delayMinutes} minutes, it uses the selected alert style: $modeLabel.", style = MaterialTheme.typography.bodyMedium)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                    Text("Watcher enabled")
+                    Switch(checked = rule.isEnabled, onCheckedChange = { onToggleWatchRule(rule.id, it); openedWatchRule = rule.copy(isEnabled = it) })
+                }
+            },
+            tertiaryAction = { TextButton(onClick = { onDeleteWatchRule(rule.id); openedWatchRule = null }) { Text("Delete rule") } },
+            secondaryAction = { OutlinedButton(onClick = { openedWatchRule = null }) { Text("Close") } }
+        )
     }
 
     if (showAddRuleDialog) {
