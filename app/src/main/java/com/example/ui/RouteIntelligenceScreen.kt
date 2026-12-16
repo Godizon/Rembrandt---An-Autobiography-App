@@ -60,6 +60,7 @@ fun RouteIntelligenceScreen(savedPlaces: List<PlaceTaskEntity> = emptyList(), mo
     var mode by rememberSaveable { mutableStateOf(RouteTravelMode.DRIVING) }
     var error by rememberSaveable { mutableStateOf<String?>(null) }
     var recentRoutes by remember(context) { mutableStateOf(RouteHistoryStore.load(context)) }
+    var openedRoute by remember { mutableStateOf<com.example.system.RecentRoute?>(null) }
 
     val directionsUrl = buildGoogleMapsDirectionsUrl(origin, destination, mode)
     val locationPermissionLauncher = rememberLauncherForActivityResult(
@@ -146,13 +147,7 @@ fun RouteIntelligenceScreen(savedPlaces: List<PlaceTaskEntity> = emptyList(), mo
                         items(recentRoutes, key = { it.id }) { route ->
                             FilterChip(
                                 selected = false,
-                                onClick = {
-                                    origin = route.origin
-                                    destination = route.destination
-                                    mode = RouteTravelMode.entries.firstOrNull { it.mapsValue == route.travelMode }
-                                        ?: RouteTravelMode.DRIVING
-                                    error = null
-                                },
+                                onClick = { openedRoute = route },
                                 label = { Text(route.destination) }
                             )
                         }
@@ -220,6 +215,25 @@ fun RouteIntelligenceScreen(savedPlaces: List<PlaceTaskEntity> = emptyList(), mo
                 Text("Google Maps calculates available routes and provides current navigation and traffic information. Recent routes are stored locally on this device. Rembrandt does not yet calculate independent ETAs or rank route alternatives.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
         }
+    }
+    openedRoute?.let { route ->
+        val routeMode = RouteTravelMode.entries.firstOrNull { it.mapsValue == route.travelMode } ?: RouteTravelMode.DRIVING
+        StudioMemoryDetailSheet(
+            title = route.destination,
+            category = "Recent journey · ${routeMode.label}",
+            source = "Route history · Stored on this device",
+            timestamp = if (route.usedAt > 0L) java.text.SimpleDateFormat("d MMM yyyy · h:mm a", java.util.Locale.getDefault()).format(java.util.Date(route.usedAt)) else "Saved route",
+            onDismiss = { openedRoute = null },
+            content = {
+                Text("FROM", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
+                Text(route.origin.ifBlank { "Current location" }, style = MaterialTheme.typography.bodyLarge)
+                Text("TO", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.tertiary)
+                Text(route.destination, style = MaterialTheme.typography.bodyLarge)
+                Text("Rembrandt stores recent route details locally. Live traffic and route choices are provided by Google Maps when you continue.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            },
+            secondaryAction = { OutlinedButton(onClick = { origin = route.origin; destination = route.destination; mode = routeMode; openedRoute = null }) { Text("Edit route") } },
+            primaryAction = { Button(onClick = { origin = route.origin; destination = route.destination; mode = routeMode; openedRoute = null; openDirections(context, buildGoogleMapsDirectionsUrl(route.origin, route.destination, routeMode)) }) { Text("Continue journey") } }
+        )
     }
 }
 
