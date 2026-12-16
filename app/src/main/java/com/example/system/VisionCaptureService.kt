@@ -138,7 +138,7 @@ class VisionCaptureService : Service() {
                 DisplayManager.VIRTUAL_DISPLAY_FLAG_AUTO_MIRROR,
                 imageReader?.surface,
                 null,
-                workerHandler
+                handler
             )
             if (virtualDisplay == null) {
                 VisionSessionState.failed("Could not start the screen capture display.")
