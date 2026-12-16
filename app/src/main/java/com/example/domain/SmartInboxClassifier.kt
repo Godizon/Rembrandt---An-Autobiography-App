@@ -1,0 +1,132 @@
+package com.example.domain
+
+import com.example.data.local.CapturedNotificationEntity
+import com.example.data.local.GmailMessageEntity
+import java.util.Locale
+
+enum class SmartInboxCategory(val label: String) {
+    NEEDS_MY_REPLY("Needs my reply"),
+    ACTION_REQUIRED("Action required"),
+    INFORMATIONAL("Informational"),
+    WAITING_FOR_SOMEONE("Waiting for someone"),
+    IMPORTANT_NOT_URGENT("Important, not urgent")
+}
+
+data class SmartInboxConversation(
+    val key: String,
+    val sender: String,
+    val preview: String,
+    val timestamp: Long,
+    val category: SmartInboxCategory,
+    val messageCount: Int,
+    val sources: List<String>,
+    val commitments: List<String>
+)
+
+object SmartInboxClassifier {
+    private val directAsk = Regex(
+        """\b(can you|could you|would you|please (?:send|share|confirm|review|check|reply|let me know)|let me know|what do you think|are you able to)\b|\?\s*$""",
+        RegexOption.IGNORE_CASE
+    )
+    private val actionCue = Regex(
+        """\b(action required|please (?:complete|submit|upload|sign|pay|approve|review)|you need to|your action|deadline|due by|submit by|respond by|confirm by)\b""",
+        RegexOption.IGNORE_CASE
+    )
+    private val importantCue = Regex(
+        """\b(important|priority|when you get a chance|before (?:the end of|next)|don't forget|do not forget|keep in mind|follow[- ]?up)\b""",
+        RegexOption.IGNORE_CASE
+    )
+    private val commitmentPatterns = listOf(
+        Regex("""\b(?:i'?ll|i will|we'?ll|we will|i promise to|i can)\s+[^.!?]{2,100}""", RegexOption.IGNORE_CASE),
+        Regex("""\b(?:i have to|i need to|we need to|i must)\s+[^.!?]{2,100}""", RegexOption.IGNORE_CASE),
+        Regex("""\b(?:by (?:tomorrow|today|monday|tuesday|wednesday|thursday|friday|saturday|sunday|\d{1,2}(?:st|nd|rd|th)?))[^.!?]{0,80}""", RegexOption.IGNORE_CASE)
+    )
+
+    fun classify(message: CapturedNotificationEntity): SmartInboxCategory {
+        if (message.isReplied) return SmartInboxCategory.WAITING_FOR_SOMEONE
+        val text = message.contentText.trim()
+        if (directAsk.containsMatchIn(text)) return SmartInboxCategory.NEEDS_MY_REPLY
+        if (actionCue.containsMatchIn(text)) return SmartInboxCategory.ACTION_REQUIRED
+        if (importantCue.containsMatchIn(text)) return SmartInboxCategory.IMPORTANT_NOT_URGENT
+        return SmartInboxCategory.INFORMATIONAL
+    }
+
+    fun classify(email: GmailMessageEntity): SmartInboxCategory {
+        val text = "${email.subject} ${email.snippet} ${email.bodyText.take(500)}"
+        if (directAsk.containsMatchIn(text)) return SmartInboxCategory.NEEDS_MY_REPLY
+        if (actionCue.containsMatchIn(text) || email.genre == "WORK_ACTION" ||
+            email.priorityLabel.contains("action", ignoreCase = true) ||
+            email.priorityLabel.contains("urgent", ignoreCase = true)
+        ) return SmartInboxCategory.ACTION_REQUIRED
+        if (importantCue.containsMatchIn(text)) return SmartInboxCategory.IMPORTANT_NOT_URGENT
+        return SmartInboxCategory.INFORMATIONAL
+    }
+
+    fun conversations(
+        notifications: List<CapturedNotificationEntity>,
+        emails: List<GmailMessageEntity>
+    ): List<SmartInboxConversation> {
+        data class Entry(
+            val sender: String,
+            val text: String,
+            val timestamp: Long,
+            val source: String,
+            val category: SmartInboxCategory
+        )
+
+        val entries = buildList {
+            notifications.filterNot { it.isSpamOrPromo }.forEach {
+                add(Entry(
+                    sender = it.senderOrTitle.ifBlank { it.appLabel.ifBlank { "Unknown sender" } },
+                    text = it.contentText,
+                    timestamp = it.timestamp,
+                    source = it.appLabel.ifBlank { it.packageName },
+                    category = classify(it)
+                ))
+            }
+            emails.filter { it.genre != "SPAM" && it.genre != "PROMOTIONS" }.forEach {
+                add(Entry(
+                    sender = it.senderName.ifBlank { it.senderEmail },
+                    text = listOf(it.subject, it.snippet).filter(String::isNotBlank).joinToString(" · "),
+                    timestamp = it.timestamp,
+                    source = "Gmail",
+                    category = classify(it)
+                ))
+            }
+        }
+
+        val rank = mapOf(
+            SmartInboxCategory.NEEDS_MY_REPLY to 5,
+            SmartInboxCategory.ACTION_REQUIRED to 4,
+            SmartInboxCategory.WAITING_FOR_SOMEONE to 3,
+            SmartInboxCategory.IMPORTANT_NOT_URGENT to 2,
+            SmartInboxCategory.INFORMATIONAL to 1
+        )
+
+        return entries.groupBy { entry ->
+            entry.sender.trim().lowercase(Locale.ROOT).replace(Regex("\\s+"), " ")
+        }.map { (key, rows) ->
+            val latest = rows.maxByOrNull { it.timestamp }!!
+            val category = rows.maxByOrNull { rank[it.category] ?: 0 }!!.category
+            val allText = rows.sortedByDescending { it.timestamp }.map { it.text }
+            SmartInboxConversation(
+                key = key,
+                sender = latest.sender,
+                preview = latest.text,
+                timestamp = latest.timestamp,
+                category = category,
+                messageCount = rows.size,
+                sources = rows.map { it.source }.filter(String::isNotBlank).distinct(),
+                commitments = allText.flatMap(::extractCommitments).distinct().take(3)
+            )
+        }.sortedWith(
+            compareByDescending<SmartInboxConversation> { rank[it.category] ?: 0 }
+                .thenByDescending { it.timestamp }
+        )
+    }
+
+    fun extractCommitments(text: String): List<String> =
+        commitmentPatterns.flatMap { pattern ->
+            pattern.findAll(text).map { it.value.trim().trimEnd(',', ';', ':') }.toList()
+        }.distinct().take(5)
+}
