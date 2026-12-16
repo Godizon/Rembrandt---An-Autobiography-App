@@ -67,7 +67,7 @@ object ContextualActionRouter {
                 explanation = "This message mentions a time-sensitive event or task.",
                 prompt = "Review this possible time-sensitive follow-up from $sender: \"$text\". Extract the task and any explicit date/time, and ask me before creating an event or reminder."
             )
-            replyCue.containsMatchIn(text) && (text.endsWith("?") || normalized.contains("please review") || normalized.contains("please approve")) -> ContextualActionSuggestion(
+            replyCue.containsMatchIn(text) && text.endsWith("?") -> ContextualActionSuggestion(
                 kind = ContextualActionKind.DRAFT_REPLY,
                 label = "Draft a reply",
                 explanation = "This message appears to ask you for a response.",
