@@ -1,6 +1,7 @@
 package com.example.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.clickable
 import androidx.compose.animation.fadeIn
 import android.content.Intent
 import android.provider.AlarmClock
@@ -45,6 +46,7 @@ import java.util.Locale
 fun RemindersScreen(modifier: Modifier = Modifier) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val reminders = remember { mutableStateListOf<ScheduledPetrichorReminder>() }
+    var openedReminder by remember { mutableStateOf<ScheduledPetrichorReminder?>(null) }
     LaunchedEffect(Unit) {
         reminders.clear()
         reminders.addAll(PetrichorReminderScheduler.getPending(context).sortedBy { it.triggerAtMillis })
@@ -98,7 +100,7 @@ fun RemindersScreen(modifier: Modifier = Modifier) {
                 if (today.isNotEmpty()) {
                     item { ReminderSectionHeading("Today", "${today.size} scheduled") }
                     items(today, key = { it.id }) { reminder ->
-                        ReminderCard(reminder) {
+                        ReminderCard(reminder, onOpen = { openedReminder = reminder }) {
                             PetrichorReminderScheduler.cancel(context, reminder.id)
                             reminders.remove(reminder)
                         }
@@ -116,6 +118,25 @@ fun RemindersScreen(modifier: Modifier = Modifier) {
             }
         }
     }
+    openedReminder?.let { reminder ->
+        StudioMemoryDetailSheet(
+            title = reminder.title,
+            category = "Scheduled reminder",
+            source = "Petrichor · On this device",
+            timestamp = SimpleDateFormat("EEEE, d MMMM yyyy · h:mm a", Locale.getDefault()).format(Date(reminder.triggerAtMillis)),
+            onDismiss = { openedReminder = null },
+            content = {
+                Text("This reminder is scheduled locally on this device. You can cancel it here at any time.",
+                    style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            },
+            secondaryAction = { OutlinedButton(onClick = { openedReminder = null }) { Text("Keep reminder") } },
+            primaryAction = { androidx.compose.material3.Button(onClick = {
+                PetrichorReminderScheduler.cancel(context, reminder.id)
+                reminders.removeAll { it.id == reminder.id }
+                openedReminder = null
+            }) { Text("Cancel reminder") } }
+        )
+    }
 }
 
 @Composable
@@ -128,7 +149,7 @@ private fun ReminderSectionHeading(title: String, count: String) {
 }
 
 @Composable
-private fun ReminderCard(reminder: ScheduledPetrichorReminder, onCancel: () -> Unit) {
+private fun ReminderCard(reminder: ScheduledPetrichorReminder, onOpen: () -> Unit, onCancel: () -> Unit) {
     Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
         Row(Modifier.fillMaxWidth().padding(start = 15.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically) {
@@ -136,7 +157,7 @@ private fun ReminderCard(reminder: ScheduledPetrichorReminder, onCancel: () -> U
                 Icon(Icons.Rounded.Alarm, contentDescription = null, tint = MaterialTheme.colorScheme.onPrimaryContainer,
                     modifier = Modifier.padding(9.dp).size(19.dp))
             }
-            Column(Modifier.weight(1f).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Column(Modifier.weight(1f).clickable(onClick = onOpen).padding(horizontal = 12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(reminder.title, style = MaterialTheme.typography.titleSmall)
                 Text(SimpleDateFormat("EEE, d MMM yyyy · h:mm a", Locale.getDefault()).format(Date(reminder.triggerAtMillis)),
                     style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
