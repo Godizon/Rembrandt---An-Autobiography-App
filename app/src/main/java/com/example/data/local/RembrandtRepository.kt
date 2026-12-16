@@ -458,6 +458,10 @@ class RembrandtRepository(
             db.notificationDao().getRecentUpiNotification(sinceMillis)
         }
 
+    suspend fun archiveSmartInboxNotification(id: String) = withContext(Dispatchers.IO) {
+        db.notificationDao().archiveFromSmartInbox(id)
+    }
+
     suspend fun markNotificationReplied(id: String) = withContext(Dispatchers.IO) {
         db.notificationDao().markReplied(id)
     }
