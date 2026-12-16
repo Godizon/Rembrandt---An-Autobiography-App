@@ -680,6 +680,13 @@ class RembrandtViewModel @JvmOverloads constructor(
         viewModelScope.launch { repository.deleteWatchRule(id) }
     }
 
+    fun markSmartInboxConversationReplied(notificationIds: List<String>) {
+        if (notificationIds.isEmpty()) return
+        viewModelScope.launch {
+            notificationIds.forEach { repository.markNotificationReplied(it) }
+        }
+    }
+
     fun archiveSmartInboxConversation(notificationIds: List<String>) {
         if (notificationIds.isEmpty()) return
         viewModelScope.launch {
