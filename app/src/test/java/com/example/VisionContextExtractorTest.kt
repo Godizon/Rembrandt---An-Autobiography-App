@@ -38,7 +38,7 @@ class VisionContextExtractorTest {
     @Test
     fun removesRepeatedLinesEvenWhenTheyAppearFarApart() {
         val context = VisionContextExtractor.extract(
-            "Account overview\\nBalance\\n₹2,500\\nRecent activity\\nBalance\\n₹2,500"
+            "Account overview\nBalance\n₹2,500\nRecent activity\nBalance\n₹2,500"
         )
         assertEquals(1, context.cleanedText.lines().count { it == "Balance" })
         assertEquals(1, context.cleanedText.lines().count { it == "₹2,500" })
