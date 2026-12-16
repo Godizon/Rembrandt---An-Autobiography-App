@@ -227,7 +227,8 @@ fun PetrichorScreen(
                     }
                 },
                 title = {
-                    Column {
+                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text("MEMORY STUDIO · ASSISTANT", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
                         Text("Petrichor", style = MaterialTheme.typography.titleLarge)
                         Text(
                             text = if (llmStatus.isLoaded) {
@@ -406,9 +407,15 @@ fun PetrichorScreen(
                                 verticalArrangement = Arrangement.spacedBy(6.dp)
                             ) {
                                 Text(
-                                    text = if (msg.isStreaming && msg.text.isBlank()) "Thinking locally…" else msg.text,
+                                    text = if (msg.isStreaming && msg.text.isBlank()) "Gathering the thread…" else msg.text,
                                     style = MaterialTheme.typography.bodyMedium
                                 )
+                                if (msg.isStreaming) {
+                                    Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        CircularProgressIndicator(modifier = Modifier.size(12.dp), strokeWidth = 1.7.dp)
+                                        Text("Thinking on this device", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
+                                    }
+                                }
                                 if (!msg.isUser) {
                                     Row(
                                         modifier = Modifier.fillMaxWidth(),
