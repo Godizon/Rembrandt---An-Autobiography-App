@@ -2,6 +2,7 @@ package com.example.domain
 
 import com.example.data.local.CapturedNotificationEntity
 import com.example.data.local.GmailMessageEntity
+import com.example.data.local.SmsRecordEntity
 import java.util.Locale
 
 enum class SmartInboxCategory(val label: String) {
@@ -51,6 +52,14 @@ object SmartInboxClassifier {
         return SmartInboxCategory.INFORMATIONAL
     }
 
+    fun classify(sms: SmsRecordEntity): SmartInboxCategory {
+        val text = sms.body.trim()
+        if (directAsk.containsMatchIn(text)) return SmartInboxCategory.NEEDS_MY_REPLY
+        if (actionCue.containsMatchIn(text)) return SmartInboxCategory.ACTION_REQUIRED
+        if (importantCue.containsMatchIn(text)) return SmartInboxCategory.IMPORTANT_NOT_URGENT
+        return SmartInboxCategory.INFORMATIONAL
+    }
+
     fun classify(email: GmailMessageEntity): SmartInboxCategory {
         val text = "${email.subject} ${email.snippet} ${email.bodyText.take(500)}"
         if (directAsk.containsMatchIn(text)) return SmartInboxCategory.NEEDS_MY_REPLY
@@ -64,7 +73,8 @@ object SmartInboxClassifier {
 
     fun conversations(
         notifications: List<CapturedNotificationEntity>,
-        emails: List<GmailMessageEntity>
+        emails: List<GmailMessageEntity>,
+        smsRecords: List<SmsRecordEntity> = emptyList()
     ): List<SmartInboxConversation> {
         data class Entry(
             val sender: String,
@@ -90,6 +100,15 @@ object SmartInboxClassifier {
                     text = listOf(it.subject, it.snippet).filter(String::isNotBlank).joinToString(" · "),
                     timestamp = it.timestamp,
                     source = "Gmail",
+                    category = classify(it)
+                ))
+            }
+            smsRecords.filter { it.category != "SPAM" && it.category != "PROMOTION" && it.category != "OTP" }.forEach {
+                add(Entry(
+                    sender = it.merchant?.takeIf(String::isNotBlank) ?: it.address,
+                    text = it.body,
+                    timestamp = it.timestamp,
+                    source = "SMS",
                     category = classify(it)
                 ))
             }
