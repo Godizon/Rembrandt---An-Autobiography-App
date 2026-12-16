@@ -329,6 +329,7 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
                         }
                         val moreSelected = currentRoute == RembrandtRoute.REMINDERS.route ||
                             currentRoute == RembrandtRoute.PLACES.route ||
+                            currentRoute == RembrandtRoute.ROUTES.route ||
                             currentRoute == RembrandtRoute.SETTINGS.route
                             NavigationBarItem(
                                 selected = moreSelected,
