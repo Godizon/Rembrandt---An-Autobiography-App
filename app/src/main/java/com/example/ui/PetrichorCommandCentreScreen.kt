@@ -138,7 +138,7 @@ fun PetrichorCommandCentreScreen(
                     }
                     Surface(shape = CircleShape, color = MaterialTheme.colorScheme.tertiaryContainer,
                         modifier = Modifier.size(48.dp)) {
-                        Icon(Icons.Rounded.Leaf, contentDescription = "Rembrandt",
+                        Icon(Icons.Rounded.Eco, contentDescription = "Rembrandt",
                             tint = MaterialTheme.colorScheme.onTertiaryContainer,
                             modifier = Modifier.padding(12.dp))
                     }
