@@ -29,7 +29,7 @@ import com.example.system.VisionCaptureService
 import com.example.system.VisionSessionState
 
 @Composable
-fun VisionScreen(modifier: Modifier = Modifier) {
+fun VisionScreen(onAskPetrichor: (String) -> Unit = {}, modifier: Modifier = Modifier) {
     val context = LocalContext.current
     val isRunning by VisionSessionState.isRunning.collectAsState()
     val recognizedText by VisionSessionState.recognizedText.collectAsState()
@@ -96,6 +96,18 @@ fun VisionScreen(modifier: Modifier = Modifier) {
                     style = MaterialTheme.typography.bodySmall
                 )
             }
+        }
+
+        if (recognizedText.isNotBlank()) {
+            Button(
+                onClick = {
+                    onAskPetrichor(
+                        "Analyze the following text captured from my screen. Summarize what matters and suggest next steps, but do not take actions.\\n\\n" +
+                            recognizedText.take(4000)
+                    )
+                },
+                modifier = Modifier.fillMaxWidth()
+            ) { Text("Ask Petrichor about this screen") }
         }
 
         Card(modifier = Modifier.fillMaxWidth()) {
