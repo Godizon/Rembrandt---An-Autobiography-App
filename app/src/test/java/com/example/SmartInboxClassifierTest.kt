@@ -79,4 +79,32 @@ class SmartInboxClassifierTest {
         )
         assertEquals(SmartInboxCategory.ACTION_REQUIRED, SmartInboxClassifier.classify(email))
     }
+
+    @Test
+    fun groupsGmailByThreadRatherThanSender() {
+        fun email(id: String, thread: String, subject: String) = GmailMessageEntity(
+            id = id,
+            senderName = "Alex",
+            senderEmail = "alex@example.com",
+            senderDomain = "example.com",
+            subject = subject,
+            snippet = "Project update",
+            genre = "WORK_ACTION",
+            threadId = thread
+        )
+
+        val conversations = SmartInboxClassifier.conversations(
+            notifications = emptyList(),
+            emails = listOf(
+                email("m1", "thread-a", "First topic"),
+                email("m2", "thread-a", "Follow-up"),
+                email("m3", "thread-b", "Different topic")
+            )
+        )
+
+        assertEquals(2, conversations.size)
+        assertEquals(2, conversations.first { it.key == "gmail-thread:thread-a" }.messageCount)
+        assertEquals(1, conversations.first { it.key == "gmail-thread:thread-b" }.messageCount)
+    }
+
 }
