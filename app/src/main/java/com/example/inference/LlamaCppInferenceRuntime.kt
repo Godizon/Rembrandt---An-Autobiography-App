@@ -11,7 +11,7 @@ class LlamaCppInferenceRuntime : InferenceRuntime {
         id = "llama_cpp",
         displayName = "llama.cpp",
         supportedFormats = setOf(ModelFormat.GGUF),
-        capabilities = RuntimeCapabilities(cpu = true, vulkan = true)
+        capabilities = RuntimeCapabilities(cpu = true)
     )
 
     @Volatile private var handle: Long = 0L
@@ -27,13 +27,13 @@ class LlamaCppInferenceRuntime : InferenceRuntime {
                 request.modelPath,
                 contextSize = 2048,
                 threads = (Runtime.getRuntime().availableProcessors() - 1).coerceAtLeast(2),
-                gpuLayers = if (request.preferAccelerator) 99 else 0
+                gpuLayers = 0
             )
             if (loaded <= 0L) {
                 RuntimeLoadResult(false, "Unavailable", (System.nanoTime() - started) / 1_000_000L, "llama.cpp could not load this GGUF model.")
             } else {
                 handle = loaded
-                loadedBackend = if (request.preferAccelerator) "GPU offload requested (verify runtime log)" else "CPU"
+                loadedBackend = "CPU"
                 RuntimeLoadResult(true, loadedBackend, (System.nanoTime() - started) / 1_000_000L)
             }
         } catch (t: UnsatisfiedLinkError) {
