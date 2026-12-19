@@ -48,6 +48,7 @@ import com.example.system.EveningDigestReceiver
 import com.example.system.GeofenceManager
 import com.example.system.GmailSyncClient
 import com.example.system.LocalLlmManager
+import com.example.system.InferenceTaskProfile
 import com.example.system.LocalLlmStatus
 import com.example.system.LocationHelper
 import com.example.system.MediaStorageHelper
@@ -1312,8 +1313,8 @@ class RembrandtViewModel @JvmOverloads constructor(
                         text = "I've saved this to your timeline as a memory: ${intent.title}.",
                         sourceTag = "Petrichor · App Action"
                     )
-                }
-            }.onFailure { error ->
+                },
+                taskProfile = InferenceTaskProfile.ACTION_CLASSIFICATION.onFailure { error ->
                 _petrichorMessages.update {
                     it + PetrichorChatMessage(
                         isUser = false,
