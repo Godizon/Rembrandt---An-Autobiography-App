@@ -36,6 +36,11 @@ fun InferenceBenchmarkScreen() {
     val registry = remember { InferenceRuntimeRegistry(context) }
     val results = remember { mutableStateListOf<RuntimeBenchmarkResult>() }
     val profile = remember { AndroidDeviceProfile.capture(context) }
+    val installedLiteRtModels = remember {
+        File(context.filesDir, "local_models").listFiles()
+            ?.filter { it.isFile && it.name.endsWith(".litertlm", ignoreCase = true) }
+            .orEmpty()
+    }
     var runtimeId by remember { mutableStateOf("litert") }
     var modelPath by remember { mutableStateOf("") }
     var tokenizerPath by remember { mutableStateOf("") }
@@ -85,6 +90,14 @@ fun InferenceBenchmarkScreen() {
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
+        if (runtimeId == "litert" && installedLiteRtModels.isNotEmpty()) {
+            Text("Installed LiteRT models", style = MaterialTheme.typography.titleSmall)
+            installedLiteRtModels.forEach { file ->
+                TextButton(onClick = { modelPath = file.absolutePath }, enabled = !running) {
+                    Text(file.name)
+                }
+            }
+        }
         OutlinedTextField(modelPath, { modelPath = it }, Modifier.fillMaxWidth(), label = { Text("Model file path") }, singleLine = true)
         Button(onClick = { modelPicker.launch(arrayOf("*/*")) }, enabled = !running, modifier = Modifier.fillMaxWidth()) {
             Text("Choose model file")
