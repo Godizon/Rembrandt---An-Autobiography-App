@@ -1,5 +1,7 @@
 import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
 
+val enableLlamaCpp = providers.gradleProperty("withLlamaCpp").orNull == "true"
+
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.kotlin.compose)
@@ -20,6 +22,9 @@ android {
     versionName = "1.5.3"
 
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    externalNativeBuild {
+      cmake { arguments += listOf("-DREMBRANDT_WITH_LLAMA_CPP=$enableLlamaCpp") }
+    }
   }
 
   // Do not remove or modify these signingConfigs. They are necessary for building, installing,
@@ -58,6 +63,9 @@ android {
   compileOptions {
     sourceCompatibility = JavaVersion.VERSION_11
     targetCompatibility = JavaVersion.VERSION_11
+  }
+  externalNativeBuild {
+    cmake { path = file("src/main/cpp/CMakeLists.txt"); version = "3.22.1" }
   }
   buildFeatures {
     compose = true
@@ -117,6 +125,7 @@ dependencies {
   implementation(libs.kotlinx.coroutines.android)
   implementation(libs.kotlinx.coroutines.core)
   implementation(libs.litertlm.android)
+  implementation(libs.executorch.android)
   implementation(libs.mlkit.text.recognition)
   // implementation(libs.logging.interceptor)
   // implementation(libs.moshi.kotlin)
