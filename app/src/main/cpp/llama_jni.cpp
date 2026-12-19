@@ -52,12 +52,28 @@ Java_com_example_inference_LlamaCppInferenceRuntime_00024NativeLlamaBridge_gener
     }
     const char * input = env->GetStringUTFChars(prompt, nullptr);
     const int32_t input_len = static_cast<int32_t>(std::char_traits<char>::length(input));
-    std::vector<llama_token> tokens(std::max(512, input_len * 2 + 32));
-    int32_t token_count = llama_tokenize(handle->vocab, input, input_len, tokens.data(),
+    const llama_chat_message chat_message = {"user", input};
+    const char * chat_template = llama_model_chat_template(handle->model, nullptr);
+    std::string formatted;
+    if (chat_template) {
+        formatted.resize(std::max(1024, input_len * 4 + 256));
+        int32_t formatted_size = llama_chat_apply_template(chat_template, &chat_message, 1, true, formatted.data(), static_cast<int32_t>(formatted.size()));
+        if (formatted_size > static_cast<int32_t>(formatted.size())) {
+            formatted.resize(static_cast<size_t>(formatted_size));
+            formatted_size = llama_chat_apply_template(chat_template, &chat_message, 1, true, formatted.data(), static_cast<int32_t>(formatted.size()));
+        }
+        if (formatted_size > 0) formatted.resize(static_cast<size_t>(formatted_size)); else formatted.assign(input);
+    } else {
+        formatted.assign(input);
+    }
+    const char * prompt_text = formatted.c_str();
+    const int32_t prompt_len = static_cast<int32_t>(formatted.size());
+    std::vector<llama_token> tokens(std::max(512, prompt_len * 2 + 32));
+    int32_t token_count = llama_tokenize(handle->vocab, prompt_text, prompt_len, tokens.data(),
                                          static_cast<int32_t>(tokens.size()), true, true);
     if (token_count < 0) {
         tokens.resize(static_cast<size_t>(-token_count));
-        token_count = llama_tokenize(handle->vocab, input, input_len, tokens.data(),
+        token_count = llama_tokenize(handle->vocab, prompt_text, prompt_len, tokens.data(),
                                      static_cast<int32_t>(tokens.size()), true, true);
     }
     env->ReleaseStringUTFChars(prompt, input);
