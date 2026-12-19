@@ -36,6 +36,8 @@ import com.example.domain.EmailCategorizer
 import com.example.domain.PetrichorMemoryContext
 import com.example.domain.PetrichorActionIntent
 import com.example.domain.PetrichorActionRouter
+import com.example.domain.PetrichorStructuredIntelligence
+import com.example.domain.PetrichorStructuredProposal
 import com.example.domain.LocalModelPreset
 import com.example.domain.NotificationParsers
 import com.example.system.AlertDispatcher
@@ -1212,6 +1214,58 @@ class RembrandtViewModel @JvmOverloads constructor(
                 localLlm.loadModel(savedPath, currentSettings.preferGpuLlm)
             }
         }
+    }
+
+    fun reviewCapturedTextWithPetrichor(sourceText: String, sourceLabel: String) {
+        val text = sourceText.trim()
+        if (text.isBlank()) return
+        if (!localLlm.status.value.isLoaded) {
+            _petrichorMessages.update { it + PetrichorChatMessage(
+                isUser = false,
+                text = "Load your on-device model to run a structured review. Your captured text stays on this device.",
+                sourceTag = "Petrichor · Model needed"
+            ) }
+            return
+        }
+        if (localLlm.status.value.isGenerating) return
+        _petrichorMessages.update { it + PetrichorChatMessage(
+            isUser = true,
+            text = "Review this $sourceLabel for a possible follow-up."
+        ) }
+        val assistantId = UUID.randomUUID().toString()
+        _petrichorMessages.update { it + PetrichorChatMessage(
+            id = assistantId,
+            isUser = false,
+            text = "Reviewing the source and checking its evidence…",
+            sourceTag = "Petrichor · Structured review",
+            isStreaming = true
+        ) }
+        localLlm.generateReply(
+            prompt = PetrichorStructuredIntelligence.buildExtractionPrompt(text, sourceLabel),
+            onTokenChunk = {},
+            taskProfile = InferenceTaskProfile.STRUCTURED_EXTRACTION,
+            onCompleted = { result ->
+                val proposal = result.getOrNull()?.let(PetrichorStructuredIntelligence::parseAndValidate)
+                val response = when {
+                    result.isFailure -> "The local review could not complete. No action was taken."
+                    proposal == null -> "I couldn't validate a structured result from this source. You can ask me about it directly, and I'll keep the source as evidence rather than guessing."
+                    proposal.kind.name == "NONE" -> "I couldn't find a clear follow-up in this source."
+                    !PetrichorStructuredIntelligence.isActionable(proposal) ->
+                        "I found a possible ${proposal.kind.name.lowercase().replace('_', ' ')}, but its evidence is too uncertain to turn into an action.\n\nPossible meaning: ${proposal.summary}\nEvidence: “${proposal.evidence}”\nConfidence: ${(proposal.confidence * 100).toInt()}%"
+                    else -> buildString {
+                        appendLine(proposal.summary)
+                        proposal.person?.let { appendLine("Person: $it") }
+                        proposal.dueAtMillis?.let { appendLine("Possible date: ${java.text.SimpleDateFormat("EEE, d MMM · h:mm a", java.util.Locale.getDefault()).format(java.util.Date(it))}") }
+                        appendLine()
+                        appendLine("Evidence: “${proposal.evidence}”")
+                        append("Confidence: ${(proposal.confidence * 100).toInt()}% · Proposal only — nothing has been saved, scheduled or sent.")
+                    }
+                }
+                _petrichorMessages.update { messages ->
+                    messages.map { if (it.id == assistantId) it.copy(text = response, isStreaming = false) else it }
+                }
+            }
+        )
     }
 
     fun sendPetrichorMessage(rawQuery: String) {
