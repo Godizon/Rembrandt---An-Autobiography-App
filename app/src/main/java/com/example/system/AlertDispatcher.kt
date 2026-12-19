@@ -37,6 +37,7 @@ object AlertDispatcher {
     const val EXTRA_UPI_APP = "extra_upi_app"
     const val EXTRA_PACKAGE_NAME = "extra_package_name"
     const val EXTRA_CHECKLIST_JSON = "extra_checklist_json"
+    const val EXTRA_MESSAGE_TIMESTAMP = "extra_message_timestamp"
 
     const val KIND_MISSED_REPLY = "MISSED_REPLY"
     const val KIND_UPI_PAYMENT = "UPI_PAYMENT"
@@ -97,7 +98,8 @@ object AlertDispatcher {
         packageName: String,
         preview: String,
         delayMinutes: Int,
-        mode: DeliveryMode
+        mode: DeliveryMode,
+        messageTimestamp: Long = System.currentTimeMillis() - delayMinutes.coerceAtLeast(0) * 60_000L
     ) {
         ensureChannels(context)
         val title = "$sender messaged you ${delayMinutes}m ago"
@@ -111,7 +113,8 @@ object AlertDispatcher {
                 refId = notificationId,
                 title = title,
                 subtitle = subtitle,
-                packageName = packageName
+                packageName = packageName,
+                messageTimestamp = messageTimestamp
             )
             if (shown) return
         }
@@ -145,6 +148,8 @@ object AlertDispatcher {
             .setContentTitle(title)
             .setContentText(subtitle)
             .setStyle(NotificationCompat.BigTextStyle().bigText(subtitle))
+            .setWhen(messageTimestamp)
+            .setUsesChronometer(true)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setAutoCancel(true)
@@ -358,7 +363,8 @@ object AlertDispatcher {
         merchant: String = "",
         upiApp: String = "",
         packageName: String = "",
-        checklistJson: String = "[]"
+        checklistJson: String = "[]",
+        messageTimestamp: Long = 0L
     ): Boolean {
         val intent = Intent(context, RembrandtOverlayService::class.java).apply {
             putExtra(EXTRA_ALERT_KIND, kind)
@@ -370,6 +376,7 @@ object AlertDispatcher {
             putExtra(EXTRA_UPI_APP, upiApp)
             putExtra(EXTRA_PACKAGE_NAME, packageName)
             putExtra(EXTRA_CHECKLIST_JSON, checklistJson)
+            putExtra(EXTRA_MESSAGE_TIMESTAMP, messageTimestamp)
         }
         return try {
             context.startService(intent)
