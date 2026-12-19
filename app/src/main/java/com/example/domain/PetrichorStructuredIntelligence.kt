@@ -37,7 +37,11 @@ object PetrichorStructuredIntelligence {
         ${JSONObject.quote(text.take(2400))}
     """.trimIndent()
 
-    fun parseAndValidate(raw: String, nowMillis: Long = System.currentTimeMillis()): PetrichorStructuredProposal? {
+    fun parseAndValidate(
+        raw: String,
+        sourceText: String,
+        nowMillis: Long = System.currentTimeMillis()
+    ): PetrichorStructuredProposal? {
         val start = raw.indexOf('{')
         val end = raw.lastIndexOf('}')
         if (start < 0 || end <= start) return null
@@ -51,6 +55,9 @@ object PetrichorStructuredIntelligence {
             val dueAt = if (json.isNull("dueAtMillis")) null else json.optLong("dueAtMillis", 0L)
             if (confidence !in 0f..1f || summary.isBlank()) return null
             if (kind != PetrichorProposalKind.NONE && evidence.isBlank()) return null
+            val normalizedSource = sourceText.lowercase(Locale.ROOT).replace(Regex("\\s+"), " ").trim()
+            val normalizedEvidence = evidence.lowercase(Locale.ROOT).replace(Regex("\\s+"), " ").trim()
+            if (kind != PetrichorProposalKind.NONE && !normalizedSource.contains(normalizedEvidence)) return null
             if (dueAt != null && (dueAt <= nowMillis || dueAt > nowMillis + 366L * 24 * 60 * 60 * 1000)) return null
             if (kind == PetrichorProposalKind.NONE && dueAt != null) return null
             PetrichorStructuredProposal(kind, summary, person, dueAt, evidence, confidence)
