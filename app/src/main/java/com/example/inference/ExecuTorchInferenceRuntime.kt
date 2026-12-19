@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.callbackFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import org.pytorch.executorch.extension.llm.LlmGenerationConfig
 import org.pytorch.executorch.extension.llm.LlmModule
 import org.pytorch.executorch.extension.llm.LlmCallback
@@ -45,6 +46,7 @@ class ExecuTorchInferenceRuntime : InferenceRuntime {
         }
     }
 
+    @OptIn(ExperimentalCoroutinesApi::class)
     override fun generate(request: GenerationRequest): Flow<String> = callbackFlow {
         val active = module ?: run {
             close(IllegalStateException("ExecuTorch model is not loaded."))
