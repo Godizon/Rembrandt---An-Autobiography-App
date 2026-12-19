@@ -1,7 +1,5 @@
 import com.google.gms.googleservices.GoogleServicesPlugin.MissingGoogleServicesStrategy
 
-val enableLlamaCpp = providers.gradleProperty("withLlamaCpp").orNull == "true"
-
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.kotlin.compose)
@@ -10,9 +8,12 @@ plugins {
   alias(libs.plugins.google.services)
 }
 
+val enableLlamaCpp = providers.gradleProperty("withLlamaCpp").orNull == "true"
+
 android {
   namespace = "com.example"
   compileSdk { version = release(36) { minorApiLevel = 1 } }
+  ndkVersion = "27.2.12479018"
 
   defaultConfig {
     applicationId = "com.aistudio.rembrandt.kxmzqr"
