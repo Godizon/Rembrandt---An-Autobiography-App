@@ -195,8 +195,10 @@ object OverlayWindowHost {
                 setTextColor(Color.parseColor("#9E472A"))
                 setPadding(0, 0, 0, dp(8))
             }
+            val senderLabel = title.substringBefore(" messaged you ").ifBlank { title }
             fun refreshAge() {
                 val minutes = ((System.currentTimeMillis() - messageTimestamp).coerceAtLeast(0L) / 60_000L)
+                titleView.text = "$senderLabel messaged you ${minutes}m ago"
                 ageView.text = "MESSAGE RECEIVED · ${minutes} MIN AGO"
             }
             val ticker = Handler(Looper.getMainLooper())
