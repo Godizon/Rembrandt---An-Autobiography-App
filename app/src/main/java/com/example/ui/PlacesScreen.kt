@@ -94,6 +94,7 @@ fun PlacesScreen(
     onTestArrival: (PlaceTaskEntity) -> Unit,
     modifier: Modifier = Modifier
 ) {
+    val context = LocalContext.current
     var showAddDialog by remember { mutableStateOf(false) }
     var openedPlace by remember { mutableStateOf<PlaceTaskEntity?>(null) }
 
