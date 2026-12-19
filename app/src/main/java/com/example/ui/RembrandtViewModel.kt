@@ -1282,7 +1282,8 @@ class RembrandtViewModel @JvmOverloads constructor(
                             continuePetrichorChat(query)
                         }
                     }
-                }
+                },
+                taskProfile = InferenceTaskProfile.ACTION_CLASSIFICATION
             )
             return
         }
