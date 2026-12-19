@@ -463,7 +463,13 @@ class RembrandtRepository(
     }
 
     suspend fun markNotificationReplied(id: String) = withContext(Dispatchers.IO) {
-        db.notificationDao().markReplied(id)
+        val dao = db.notificationDao()
+        val target = dao.getNotificationById(id)
+        if (target == null || target.packageName.isBlank() || target.senderOrTitle.isBlank()) {
+            dao.markReplied(id)
+        } else {
+            dao.markConversationReplied(target.packageName, target.senderOrTitle, target.timestamp)
+        }
     }
 
     suspend fun markNotificationRepliedByKey(notifKey: String) = withContext(Dispatchers.IO) {
