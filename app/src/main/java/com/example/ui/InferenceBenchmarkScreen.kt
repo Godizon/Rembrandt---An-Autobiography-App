@@ -46,13 +46,36 @@ fun InferenceBenchmarkScreen() {
     var tokenizerPath by remember { mutableStateOf("") }
     var preferGpu by remember { mutableStateOf(true) }
     var running by remember { mutableStateOf(false) }
+    var importing by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
 
     val modelPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) modelPath = copyBenchmarkAsset(context, uri)
+        if (uri != null) {
+            importing = true
+            status = "Copying model into Rembrandt storage…"
+            scope.launch {
+                try {
+                    modelPath = withContext(Dispatchers.IO) { copyBenchmarkAsset(context, uri) }
+                    status = "Model imported."
+                } catch (t: Throwable) {
+                    status = t.localizedMessage ?: "Model import failed."
+                } finally { importing = false }
+            }
+        }
     }
     val tokenizerPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) tokenizerPath = copyBenchmarkAsset(context, uri)
+        if (uri != null) {
+            importing = true
+            status = "Copying tokenizer into Rembrandt storage…"
+            scope.launch {
+                try {
+                    tokenizerPath = withContext(Dispatchers.IO) { copyBenchmarkAsset(context, uri) }
+                    status = "Tokenizer imported."
+                } catch (t: Throwable) {
+                    status = t.localizedMessage ?: "Tokenizer import failed."
+                } finally { importing = false }
+            }
+        }
     }
     val format = when (runtimeId) {
         "llama_cpp" -> ModelFormat.GGUF
@@ -93,7 +116,7 @@ fun InferenceBenchmarkScreen() {
         if (runtimeId == "litert" && installedLiteRtModels.isNotEmpty()) {
             Text("Installed LiteRT models", style = MaterialTheme.typography.titleSmall)
             installedLiteRtModels.forEach { file ->
-                TextButton(onClick = { modelPath = file.absolutePath }, enabled = !running) {
+                TextButton(onClick = { modelPath = file.absolutePath }, enabled = !running && !importing) {
                     Text(file.name)
                 }
             }
@@ -170,7 +193,7 @@ fun InferenceBenchmarkScreen() {
                     running = false
                 }
             },
-            enabled = !running && modelPath.isNotBlank() && (runtimeId != "executorch" || tokenizerPath.isNotBlank()),
+            enabled = !running && !importing && modelPath.isNotBlank() && (runtimeId != "executorch" || tokenizerPath.isNotBlank()),
             modifier = Modifier.fillMaxWidth()
         ) {
             if (running) CircularProgressIndicator(Modifier.size(18.dp), strokeWidth = 2.dp) else Text("Run benchmark")
