@@ -4,6 +4,7 @@ import android.app.ActivityManager
 import android.content.Context
 import android.net.Uri
 import android.os.Debug
+import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -188,7 +189,12 @@ fun InferenceBenchmarkScreen() {
 
 private fun copyBenchmarkAsset(context: Context, uri: Uri): String {
     val dir = File(context.filesDir, "inference_models").apply { mkdirs() }
-    val rawName = uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':') ?: "model.bin"
+    val displayName = context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+        if (cursor.moveToFirst()) cursor.getString(0) else null
+    }
+    val rawName = displayName?.takeIf { it.isNotBlank() }
+        ?: uri.lastPathSegment?.substringAfterLast('/')?.substringAfterLast(':')
+        ?: "model.bin"
     val safeName = rawName.replace(Regex("[^A-Za-z0-9._-]"), "_").ifBlank { "model.bin" }
     val target = File(dir, safeName)
     context.contentResolver.openInputStream(uri)?.use { input ->
