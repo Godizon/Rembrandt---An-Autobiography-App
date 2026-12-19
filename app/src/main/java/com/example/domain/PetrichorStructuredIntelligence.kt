@@ -55,13 +55,17 @@ object PetrichorStructuredIntelligence {
             val dueAt = if (json.isNull("dueAtMillis")) null else json.optLong("dueAtMillis", 0L)
             if (confidence !in 0f..1f || summary.isBlank()) return null
             if (kind != PetrichorProposalKind.NONE && evidence.isBlank()) return null
-            val normalizedSource = sourceText.lowercase(Locale.ROOT).replace(Regex("\\s+"), " ").trim()
-            val normalizedEvidence = evidence.lowercase(Locale.ROOT).replace(Regex("\\s+"), " ").trim()
-            if (kind != PetrichorProposalKind.NONE && !normalizedSource.contains(normalizedEvidence)) return null
+            if (kind != PetrichorProposalKind.NONE && !isEvidenceSupported(sourceText, evidence)) return null
             if (dueAt != null && (dueAt <= nowMillis || dueAt > nowMillis + 366L * 24 * 60 * 60 * 1000)) return null
             if (kind == PetrichorProposalKind.NONE && dueAt != null) return null
             PetrichorStructuredProposal(kind, summary, person, dueAt, evidence, confidence)
         }.getOrNull()
+    }
+
+    fun isEvidenceSupported(sourceText: String, evidence: String): Boolean {
+        val source = sourceText.lowercase(Locale.ROOT).replace(Regex("\\s+"), " ").trim()
+        val quote = evidence.lowercase(Locale.ROOT).replace(Regex("\\s+"), " ").trim()
+        return quote.isNotBlank() && source.contains(quote)
     }
 
     fun isActionable(proposal: PetrichorStructuredProposal): Boolean =
