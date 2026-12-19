@@ -181,7 +181,12 @@ private fun ReminderMomentPicker(
         ) {
             Text("MEMORY STUDIO · A MOMENT", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.tertiary)
             Text("Set the moment", style = MaterialTheme.typography.headlineLarge)
-            Text("Petrichor found a possible date in this message. Review it before saving.", style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                if (hasInference) "Petrichor found a possible date or time in this message. Review it before saving."
+                else "No clear date or time was found. Choose the moment you want to remember.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
 
             Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
                 Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
