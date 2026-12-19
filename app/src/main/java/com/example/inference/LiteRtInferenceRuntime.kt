@@ -34,7 +34,11 @@ class LiteRtInferenceRuntime(
         val started = System.nanoTime()
         unloadInternal()
         var failure: Throwable? = null
-        val backends = if (request.preferAccelerator) {
+        val isLargeQwen = request.modelPath.substringAfterLast('/').equals("Qwen3.5-4B_mixed_int4.litertlm", ignoreCase = true)
+        // Match the production model manager safety policy: keep this memory-heavy 4B artifact on CPU.
+        val backends = if (isLargeQwen) {
+            listOf("CPU (4B safety mode)" to Backend.CPU())
+        } else if (request.preferAccelerator) {
             listOf("GPU" to Backend.GPU(), "CPU" to Backend.CPU())
         } else listOf("CPU" to Backend.CPU())
         for ((label, backend) in backends) {
