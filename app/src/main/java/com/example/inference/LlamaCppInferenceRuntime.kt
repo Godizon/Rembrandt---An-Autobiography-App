@@ -29,7 +29,9 @@ class LlamaCppInferenceRuntime : InferenceRuntime {
                 threads = (Runtime.getRuntime().availableProcessors() - 1).coerceAtLeast(2),
                 gpuLayers = 0
             )
-            if (loaded <= 0L) {
+            if (loaded == -1L) {
+                RuntimeLoadResult(false, "Not built", (System.nanoTime() - started) / 1_000_000L, "llama.cpp is disabled in this APK. Rebuild with -PwithLlamaCpp=true.")
+            } else if (loaded <= 0L) {
                 RuntimeLoadResult(false, "Unavailable", (System.nanoTime() - started) / 1_000_000L, "llama.cpp could not load this GGUF model.")
             } else {
                 handle = loaded
