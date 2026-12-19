@@ -31,7 +31,9 @@ data class ModelLoadRequest(
     val modelPath: String,
     val format: ModelFormat,
     val preferAccelerator: Boolean = true,
-    val maxMemoryBytes: Long? = null
+    val maxMemoryBytes: Long? = null,
+    /** Required by runtimes whose model artifact references a separate tokenizer/config file. */
+    val auxiliaryPath: String? = null
 )
 
 data class RuntimeLoadResult(

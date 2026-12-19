@@ -49,3 +49,14 @@ Run at least three repetitions per configuration after one warm-up. Repeat a sus
 ## Implementation boundary
 
 InferenceRuntime is the runtime adapter contract. Petrichor remains responsible for retrieval, task profiles, deterministic calculations, output validation and user confirmation. Runtime adapters must not access Room repositories or execute actions. AndroidDeviceProfile records the device facts needed to interpret runs.
+
+
+## Current Android integration status
+
+- LiteRT-LM adapter uses the pinned app dependency (0.18.0) and supports GPU-first with CPU fallback.
+- llama.cpp is integrated through JNI and a pinned upstream source revision (b13491). The default Android build packages a disabled native stub so ordinary builds do not fetch/build the large C++ engine. Enable the native backend with `./gradlew assembleDebug -PwithLlamaCpp=true`. This configuration is CPU-only; Vulkan is deliberately not advertised until an Android Vulkan build is added and verified.
+- ExecuTorch uses the Android LLM runner API from `org.pytorch:executorch-android:1.5.1`, with a matching exported `.pte` model and `tokenizer.model`. Its Android LLM Java API is experimental and currently uses XNNPACK/CPU.
+- Open **More → Inference Lab** to import a model, run the fixed prompt and record load time, first emitted chunk, generation duration, approximate output tokens/second and process/available-RAM deltas.
+- The current llama.cpp bridge returns a completed response as one chunk, so its first-chunk time is not comparable to token-level TTFT from streaming runtimes. Token throughput is an estimate from output characters, not tokenizer counts. Compare quality by reviewing the saved output, not by the speed score alone.
+
+No runtime performance result is pre-filled or inferred. Results must be collected on the target Android device.
