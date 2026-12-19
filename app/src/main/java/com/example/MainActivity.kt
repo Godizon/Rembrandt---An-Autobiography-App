@@ -490,6 +490,10 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
                             onAskPetrichor = { prompt ->
                                 navController.navigate(ROUTE_PETRICHOR) { launchSingleTop = true }
                                 viewModel.sendPetrichorMessage(prompt)
+                            },
+                            onReviewCapturedText = { sourceText, sourceLabel ->
+                                navController.navigate(ROUTE_PETRICHOR) { launchSingleTop = true }
+                                viewModel.reviewCapturedTextWithPetrichor(sourceText, sourceLabel)
                             }
                         )
                     }
