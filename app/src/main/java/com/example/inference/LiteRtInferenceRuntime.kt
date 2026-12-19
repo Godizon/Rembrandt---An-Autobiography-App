@@ -60,7 +60,7 @@ class LiteRtInferenceRuntime(
             runCatching { conversation?.close() }
             val next = active.createConversation(config(request.temperature.coerceIn(0.0f, 2.0f)))
             conversation = next
-            next.sendMessageStream(request.prompt).collect { message ->
+            next.sendMessageAsync(request.prompt).collect { message ->
                 val text = message.toString()
                 if (text.isNotEmpty()) emit(text)
             }
