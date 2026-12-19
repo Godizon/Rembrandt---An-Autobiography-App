@@ -111,6 +111,9 @@ interface NotificationDao {
     @Query("UPDATE captured_notifications SET isReplied = 1 WHERE id = :id")
     suspend fun markReplied(id: String)
 
+    @Query("UPDATE captured_notifications SET isReplied = 1 WHERE packageName = :packageName AND senderOrTitle = :conversation AND timestamp <= :throughTimestamp AND category IN ('MESSAGE', 'EMAIL')")
+    suspend fun markConversationReplied(packageName: String, conversation: String, throughTimestamp: Long)
+
     @Query("UPDATE captured_notifications SET isReplied = 1 WHERE notificationKey = :notifKey")
     suspend fun markRepliedByKey(notifKey: String)
 
