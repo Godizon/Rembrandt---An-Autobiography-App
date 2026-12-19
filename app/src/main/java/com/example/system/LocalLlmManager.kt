@@ -33,6 +33,8 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.cancellation.CancellationException
 
+enum class InferenceTaskProfile { CHAT, STRUCTURED_EXTRACTION, ACTION_CLASSIFICATION }
+
 data class InstalledLocalModel(
     val fileName: String,
     val absolutePath: String,
@@ -233,7 +235,7 @@ class LocalLlmManager(private val appContext: Context) {
                 }
                 runCatching { conversation?.close() }
                 conversation = null
-                conversation = runCatching { activeEngine.createConversation(buildConversationConfig()) }.getOrNull()
+                conversation = runCatching { activeEngine.createConversation(buildConversationConfig(taskProfile = InferenceTaskProfile.CHAT)) }.getOrNull()
             }
         }
     }
@@ -249,7 +251,8 @@ class LocalLlmManager(private val appContext: Context) {
     fun generateReply(
         prompt: String,
         onTokenChunk: (String) -> Unit,
-        onCompleted: (Result<String>) -> Unit
+        onCompleted: (Result<String>) -> Unit,
+        taskProfile: InferenceTaskProfile = InferenceTaskProfile.CHAT
     ) {
         engineScope.launch {
             if (!_status.value.isLoaded || engine == null) {
@@ -261,7 +264,7 @@ class LocalLlmManager(private val appContext: Context) {
             // Petrichor retrieves relevant personal data from Room on every turn. Start a fresh
             // LiteRT conversation so old long answers cannot exhaust the model's remaining state.
             runCatching { conversation?.close() }
-            conversation = runCatching { engine?.createConversation(buildConversationConfig()) }.getOrNull()
+            conversation = runCatching { engine?.createConversation(buildConversationConfig(taskProfile = taskProfile)) }.getOrNull()
             val activeConv = conversation
             if (activeConv == null) {
                 onCompleted(Result.failure(IllegalStateException("Could not create a fresh model conversation")))
@@ -472,7 +475,10 @@ class LocalLlmManager(private val appContext: Context) {
             ?: "local_model.litertlm"
     }
 
-    private fun buildConversationConfig(modelFileName: String? = _status.value.activeModelPath?.substringAfterLast('/')): ConversationConfig {
+    private fun buildConversationConfig(
+        modelFileName: String? = _status.value.activeModelPath?.substringAfterLast('/'),
+        taskProfile: InferenceTaskProfile = InferenceTaskProfile.CHAT
+    ): ConversationConfig {
         val isGemmaE2b = modelFileName.orEmpty().contains("gemma-4-E2B", ignoreCase = true)
         val coreInstructions =
             "You are Petrichor, the private on-device assistant inside Rembrandt. " +
@@ -494,7 +500,11 @@ class LocalLlmManager(private val appContext: Context) {
             samplerConfig = SamplerConfig(
                 topK = if (isGemmaE2b) 32 else 24,
                 topP = 0.90,
-                temperature = if (isGemmaE2b) 0.35 else 0.55
+                temperature = when (taskProfile) {
+                    InferenceTaskProfile.STRUCTURED_EXTRACTION -> if (isGemmaE2b) 0.12 else 0.2
+                    InferenceTaskProfile.ACTION_CLASSIFICATION -> if (isGemmaE2b) 0.18 else 0.25
+                    InferenceTaskProfile.CHAT -> if (isGemmaE2b) 0.35 else 0.55
+                }
             )
         )
     }
