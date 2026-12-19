@@ -97,6 +97,7 @@ fun PlacesScreen(
     val context = LocalContext.current
     var showAddDialog by remember { mutableStateOf(false) }
     var openedPlace by remember { mutableStateOf<PlaceTaskEntity?>(null) }
+    val context = LocalContext.current
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
