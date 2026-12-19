@@ -1246,7 +1246,7 @@ class RembrandtViewModel @JvmOverloads constructor(
             onTokenChunk = {},
             taskProfile = InferenceTaskProfile.STRUCTURED_EXTRACTION,
             onCompleted = { result ->
-                val proposal = result.getOrNull()?.let { raw -> PetrichorStructuredIntelligence.parseAndValidate(raw) }
+                val proposal = result.getOrNull()?.let { raw -> PetrichorStructuredIntelligence.parseAndValidate(raw, text) }
                 val response = when {
                     result.isFailure -> "The local review could not complete. No action was taken."
                     proposal == null -> "I couldn't validate a structured result from this source. You can ask me about it directly, and I'll keep the source as evidence rather than guessing."
