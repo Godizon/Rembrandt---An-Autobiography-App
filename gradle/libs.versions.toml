@@ -41,7 +41,7 @@ googleServices = "4.5.0"
 credentials = "1.5.0"
 googleid = "1.1.1"
 litertlm = "0.18.0"
-executorch = "1.5.0"
+executorch = "1.5.1"
 mlKitTextRecognition = "16.0.1"
 
 
