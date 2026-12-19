@@ -95,7 +95,7 @@ Java_com_example_inference_LlamaCppInferenceRuntime_00024NativeLlamaBridge_gener
     std::vector<char> piece(256);
     const int limit = std::clamp(static_cast<int>(max_tokens), 1, 1024);
     for (int i = 0; i < limit; ++i) {
-        const llama_token token = llama_sampler_sample(sampler, handle->context, -1);
+        llama_token token = llama_sampler_sample(sampler, handle->context, -1);
         if (llama_vocab_is_eog(handle->vocab, token)) break;
         int piece_size = llama_token_to_piece(handle->vocab, token, piece.data(),
                                                static_cast<int32_t>(piece.size()), 0, true);
@@ -105,7 +105,7 @@ Java_com_example_inference_LlamaCppInferenceRuntime_00024NativeLlamaBridge_gener
                                                static_cast<int32_t>(piece.size()), 0, true);
         }
         if (piece_size > 0) output.append(piece.data(), static_cast<size_t>(piece_size));
-        auto next_batch = llama_batch_get_one(const_cast<llama_token *>(&token), 1);
+        auto next_batch = llama_batch_get_one(&token, 1);
         if (llama_decode(handle->context, next_batch) != 0) break;
     }
     llama_sampler_free(sampler);
@@ -124,7 +124,7 @@ Java_com_example_inference_LlamaCppInferenceRuntime_00024NativeLlamaBridge_relea
 #else
 extern "C" JNIEXPORT jlong JNICALL
 Java_com_example_inference_LlamaCppInferenceRuntime_00024NativeLlamaBridge_load(
-        JNIEnv *, jobject, jstring, jint, jint, jint) { return 0; }
+        JNIEnv *, jobject, jstring, jint, jint, jint) { return -1; }
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_example_inference_LlamaCppInferenceRuntime_00024NativeLlamaBridge_generate(
         JNIEnv * env, jobject, jlong, jstring, jint, jfloat) { return env->NewStringUTF(""); }
