@@ -144,6 +144,7 @@ object OverlayWindowHost {
         val refId = intent.getStringExtra(AlertDispatcher.EXTRA_REF_ID).orEmpty()
         val title = intent.getStringExtra(AlertDispatcher.EXTRA_TITLE).orEmpty()
         val subtitle = intent.getStringExtra(AlertDispatcher.EXTRA_SUBTITLE).orEmpty()
+        val messageTimestamp = intent.getLongExtra(AlertDispatcher.EXTRA_MESSAGE_TIMESTAMP, 0L)
 
         val card = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
@@ -180,13 +181,36 @@ object OverlayWindowHost {
         headerRow.addView(closeBtn)
         card.addView(headerRow)
 
-        card.addView(TextView(ctx).apply {
+        val titleView = TextView(ctx).apply {
             text = title
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
             setTextColor(Color.parseColor("#231C16"))
             typeface = Typeface.SERIF
             setPadding(0, dp(8), 0, dp(4))
-        })
+        }
+        card.addView(titleView)
+        if (kind == AlertDispatcher.KIND_MISSED_REPLY && messageTimestamp > 0L) {
+            val ageView = TextView(ctx).apply {
+                setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
+                setTextColor(Color.parseColor("#9E472A"))
+                setPadding(0, 0, 0, dp(8))
+            }
+            fun refreshAge() {
+                val minutes = ((System.currentTimeMillis() - messageTimestamp).coerceAtLeast(0L) / 60_000L)
+                ageView.text = "MESSAGE RECEIVED · ${minutes} MIN AGO"
+            }
+            val ticker = Handler(Looper.getMainLooper())
+            val tick = object : Runnable {
+                override fun run() {
+                    if (!titleView.isAttachedToWindow) return
+                    refreshAge()
+                    ticker.postDelayed(this, 30_000L)
+                }
+            }
+            refreshAge()
+            ticker.postDelayed(tick, 30_000L)
+            card.addView(ageView)
+        }
 
         card.addView(TextView(ctx).apply {
             text = subtitle
@@ -349,7 +373,7 @@ object OverlayWindowHost {
                     onClose()
                 })
                 row.addView(spacerW(6))
-                row.addView(styledBtn(if (reminderAt > System.currentTimeMillis()) "Use detected time" else "Choose time", primary = true) {
+                row.addView(styledBtn("Review date & time", primary = true) {
                     val picker = Intent(ctx, PetrichorReminderPickerActivity::class.java).apply {
                         addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                         putExtra(PetrichorReminderPickerActivity.EXTRA_MESSAGE_TEXT, messageText)
