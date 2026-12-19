@@ -83,6 +83,7 @@ fun PetrichorCommandCentreScreen(
     onRefreshInsights: () -> Unit,
     onRefreshWeekly: () -> Unit,
     onAskPetrichor: (String) -> Unit,
+    onReviewCapturedText: (String, String) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val now = System.currentTimeMillis()
@@ -219,7 +220,7 @@ fun PetrichorCommandCentreScreen(
                                     style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 ContextualActionRouter.suggest(rows.first())?.let { action ->
                                     Text(action.explanation, style = MaterialTheme.typography.bodySmall)
-                                    TextButton(onClick = { onAskPetrichor(action.prompt) }) { Text(action.label) }
+                                    TextButton(onClick = { onReviewCapturedText(rows.first().contentText, "notification from $sender") }) { Text("Review with Petrichor") }
                                 }
                                 TextButton(onClick = { onAskPetrichor("Summarise my recent conversation with $sender and identify open questions or follow-ups.") }) {
                                     Text("Explore conversation")
@@ -240,7 +241,10 @@ fun PetrichorCommandCentreScreen(
                                 Text(email.subject.ifBlank { "Email from ${email.senderName}" }, style = MaterialTheme.typography.titleMedium)
                                 Text(email.senderName, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
                                 Text(action.explanation, style = MaterialTheme.typography.bodySmall)
-                                TextButton(onClick = { onAskPetrichor(action.prompt) }) { Text(action.label) }
+                                TextButton(onClick = { onReviewCapturedText(
+                                    listOf(email.subject, email.bodyText, email.snippet).filter { it.isNotBlank() }.distinct().joinToString("\n"),
+                                    "email from ${email.senderName}"
+                                ) }) { Text("Review with Petrichor") }
                             }
                         }
                     }
