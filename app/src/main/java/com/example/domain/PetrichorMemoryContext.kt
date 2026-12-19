@@ -74,6 +74,14 @@ object PetrichorMemoryContext {
             .distinct()
     }
 
+    private fun relevanceScore(text: String, query: String, terms: List<String>, timestamp: Long): Long {
+        val normalized = text.lowercase(Locale.ROOT)
+        val hits = terms.count { normalized.contains(it) }
+        val phraseBonus = query.trim().takeIf { it.length >= 4 && normalized.contains(it, ignoreCase = true) }?.let { 500_000L } ?: 0L
+        val recency = (timestamp / 86_400_000L).coerceAtLeast(0L).coerceAtMost(30_000L)
+        return hits * 1_000_000L + phraseBonus + recency
+    }
+
     fun buildContextBrief(
         query: String,
         memories: List<MemoryEntryEntity>,
@@ -100,27 +108,21 @@ object PetrichorMemoryContext {
 
         val rankedMemories = memories
             .sortedByDescending { mem ->
-                val text = "${mem.title} ${mem.body} ${mem.placeName.orEmpty()}".lowercase(Locale.ROOT)
-                val hits = terms.count { text.contains(it) }
-                hits * 1_000_000_000_000L + mem.createdAt
+                relevanceScore("${mem.title} ${mem.body} ${mem.placeName.orEmpty()}", query, terms, mem.createdAt)
             }
             .take(5)
 
         val rankedEmails = gmailMessages
             .filter { it.genre != EmailGenre.SPAM.name }
             .sortedByDescending { mail ->
-                val text = "${mail.senderName} ${mail.subject} ${mail.snippet}".lowercase(Locale.ROOT)
-                val hits = terms.count { text.contains(it) }
-                hits * 1_000_000_000_000L + mail.timestamp
+                relevanceScore("${mail.senderName} ${mail.subject} ${mail.snippet}", query, terms, mail.timestamp)
             }
             .take(4)
 
         val rankedSms = smsRecords
             .filter { it.category == SmsCategory.TRANSACTION.name }
             .sortedByDescending { sms ->
-                val text = "${sms.address} ${sms.merchant.orEmpty()} ${sms.body}".lowercase(Locale.ROOT)
-                val hits = terms.count { text.contains(it) }
-                hits * 1_000_000_000_000L + sms.timestamp
+                relevanceScore("${sms.address} ${sms.merchant.orEmpty()} ${sms.body}", query, terms, sms.timestamp)
             }
             .take(4)
 
@@ -155,7 +157,7 @@ object PetrichorMemoryContext {
                 appendLine("Memories & Notes:")
                 rankedMemories.forEach { m ->
                     val place = m.placeName?.let { " @ $it" } ?: ""
-                    appendLine("- [${m.dayKey} ${formatTimeShort(m.createdAt)}]$place ${m.title}: ${m.body.take(100)}")
+                    appendLine("- [${m.dayKey} ${formatTimeShort(m.createdAt)}]$place ${m.title}: ${m.body.take(160)}")
                 }
             }
             if (rankedSms.isNotEmpty()) {
@@ -192,12 +194,9 @@ object PetrichorMemoryContext {
             }
             val rankedSignals = capturedSignals
                 .filterNot { it.isSpamOrPromo }
-                .sortedWith(
-                    compareByDescending<CapturedNotificationEntity> { signal ->
-                        val text = "${signal.senderOrTitle} ${signal.contentText} ${signal.appLabel}".lowercase(Locale.ROOT)
-                        terms.count { text.contains(it) }
-                    }.thenByDescending { it.timestamp }
-                )
+                .sortedByDescending { signal ->
+                    relevanceScore("${signal.senderOrTitle} ${signal.contentText} ${signal.appLabel}", query, terms, signal.timestamp)
+                }
                 .take(8)
             if (rankedSignals.isNotEmpty()) {
                 appendLine("Captured notifications and app signals (last 3 days; ranked by relevance):")
