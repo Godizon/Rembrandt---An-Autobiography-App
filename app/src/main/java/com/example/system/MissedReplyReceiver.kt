@@ -35,7 +35,8 @@ class MissedReplyReceiver : BroadcastReceiver() {
                     packageName = captured.packageName,
                     preview = captured.contentText,
                     delayMinutes = ((System.currentTimeMillis() - captured.timestamp) / 60_000L).toInt().coerceAtLeast(0),
-                    mode = mode
+                    mode = mode,
+                    messageTimestamp = captured.timestamp
                 )
             } finally {
                 pendingResult.finish()
