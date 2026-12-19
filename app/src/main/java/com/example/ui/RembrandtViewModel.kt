@@ -38,6 +38,7 @@ import com.example.domain.PetrichorActionIntent
 import com.example.domain.PetrichorActionRouter
 import com.example.domain.PetrichorStructuredIntelligence
 import com.example.domain.PetrichorStructuredProposal
+import com.example.domain.PetrichorProposalKind
 import com.example.domain.LocalModelPreset
 import com.example.domain.NotificationParsers
 import com.example.system.AlertDispatcher
@@ -1245,11 +1246,11 @@ class RembrandtViewModel @JvmOverloads constructor(
             onTokenChunk = {},
             taskProfile = InferenceTaskProfile.STRUCTURED_EXTRACTION,
             onCompleted = { result ->
-                val proposal = result.getOrNull()?.let(PetrichorStructuredIntelligence::parseAndValidate)
+                val proposal = result.getOrNull()?.let { raw -> PetrichorStructuredIntelligence.parseAndValidate(raw) }
                 val response = when {
                     result.isFailure -> "The local review could not complete. No action was taken."
                     proposal == null -> "I couldn't validate a structured result from this source. You can ask me about it directly, and I'll keep the source as evidence rather than guessing."
-                    proposal.kind.name == "NONE" -> "I couldn't find a clear follow-up in this source."
+                    proposal.kind == PetrichorProposalKind.NONE -> "I couldn't find a clear follow-up in this source."
                     !PetrichorStructuredIntelligence.isActionable(proposal) ->
                         "I found a possible ${proposal.kind.name.lowercase().replace('_', ' ')}, but its evidence is too uncertain to turn into an action.\n\nPossible meaning: ${proposal.summary}\nEvidence: “${proposal.evidence}”\nConfidence: ${(proposal.confidence * 100).toInt()}%"
                     else -> buildString {
