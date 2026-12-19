@@ -122,7 +122,7 @@ fun InferenceBenchmarkScreen() {
             }
         }
         OutlinedTextField(modelPath, { modelPath = it }, Modifier.fillMaxWidth(), label = { Text("Model file path") }, singleLine = true)
-        Button(onClick = { modelPicker.launch(arrayOf("*/*")) }, enabled = !running, modifier = Modifier.fillMaxWidth()) {
+        Button(onClick = { modelPicker.launch(arrayOf("*/*")) }, enabled = !running && !importing, modifier = Modifier.fillMaxWidth()) {
             Text("Choose model file")
         }
         if (runtimeId == "executorch") {
@@ -134,7 +134,7 @@ fun InferenceBenchmarkScreen() {
         if (runtimeId == "litert") {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                 Text("Prefer GPU with CPU fallback")
-                Switch(preferGpu, { preferGpu = it }, enabled = !running)
+                Switch(preferGpu, { preferGpu = it }, enabled = !running && !importing)
             }
         }
         Button(
