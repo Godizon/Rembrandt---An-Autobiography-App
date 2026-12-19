@@ -25,8 +25,8 @@ object MessageDateTimeInference {
         var matched = ""
 
         when {
-            Regex("\\btomorrow\\b").containsMatchIn(text) -> { date.add(Calendar.DAY_OF_YEAR, 1); dateFound = true; matched = "tomorrow" }
             Regex("\\bday after tomorrow\\b").containsMatchIn(text) -> { date.add(Calendar.DAY_OF_YEAR, 2); dateFound = true; matched = "day after tomorrow" }
+            Regex("\\btomorrow\\b").containsMatchIn(text) -> { date.add(Calendar.DAY_OF_YEAR, 1); dateFound = true; matched = "tomorrow" }
             Regex("\\btoday\\b").containsMatchIn(text) -> { dateFound = true; matched = "today" }
             Regex("\\btonight\\b").containsMatchIn(text) -> { dateFound = true; date.set(Calendar.HOUR_OF_DAY, 20); timeFound = true; matched = "tonight" }
             Regex("\\bthis evening\\b|\\bevening\\b").containsMatchIn(text) -> { dateFound = true; date.set(Calendar.HOUR_OF_DAY, 18); timeFound = true; matched = "this evening" }
