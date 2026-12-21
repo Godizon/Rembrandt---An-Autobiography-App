@@ -18,13 +18,14 @@ static std::once_flag backend_once;
 
 extern "C" JNIEXPORT jlong JNICALL
 Java_com_example_inference_LlamaCppInferenceRuntime_00024NativeLlamaBridge_load(
-        JNIEnv * env, jobject, jstring path, jint context_size, jint threads, jint gpu_layers) {
+        JNIEnv * env, jobject, jstring path, jint context_size, jint threads, jint gpu_layers, jboolean use_memory_mapping) {
     std::call_once(backend_once, [] { llama_backend_init(); });
     const char * model_path = env->GetStringUTFChars(path, nullptr);
     auto handle = std::make_unique<RuntimeHandle>();
 
     auto model_params = llama_model_default_params();
     model_params.n_gpu_layers = std::max(0, static_cast<int>(gpu_layers));
+    model_params.use_mmap = (use_memory_mapping == JNI_TRUE);
     handle->model = llama_model_load_from_file(model_path, model_params);
     env->ReleaseStringUTFChars(path, model_path);
     if (!handle->model) return 0;
@@ -124,7 +125,7 @@ Java_com_example_inference_LlamaCppInferenceRuntime_00024NativeLlamaBridge_relea
 #else
 extern "C" JNIEXPORT jlong JNICALL
 Java_com_example_inference_LlamaCppInferenceRuntime_00024NativeLlamaBridge_load(
-        JNIEnv *, jobject, jstring, jint, jint, jint) { return -1; }
+        JNIEnv *, jobject, jstring, jint, jint, jint, jboolean) { return -1; }
 extern "C" JNIEXPORT jstring JNICALL
 Java_com_example_inference_LlamaCppInferenceRuntime_00024NativeLlamaBridge_generate(
         JNIEnv * env, jobject, jlong, jstring, jint, jfloat) { return env->NewStringUTF(""); }
