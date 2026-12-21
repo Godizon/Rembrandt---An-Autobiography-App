@@ -45,6 +45,7 @@ fun InferenceBenchmarkScreen() {
     var modelPath by remember { mutableStateOf("") }
     var tokenizerPath by remember { mutableStateOf("") }
     var preferGpu by remember { mutableStateOf(true) }
+    var useMemoryMapping by remember { mutableStateOf(true) }
     var running by remember { mutableStateOf(false) }
     var importing by remember { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
@@ -131,8 +132,15 @@ fun InferenceBenchmarkScreen() {
                 Text("Choose tokenizer.model")
             }
         }
-        if (runtimeId == "litert") {
+        if (runtimeId == "llama_cpp") {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                Text("Memory-map GGUF weights")
+                Switch(useMemoryMapping, { useMemoryMapping = it }, enabled = !running && !importing)
+            }
+            Text("Enabled: model weights are file-backed and paged by Android. Disabled: llama.cpp reads model data without mmap. Storage-backed paging can reduce eager RAM use but may lower speed.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        if (runtimeId == "litert") {
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text("Prefer GPU with CPU fallback")
                 Switch(preferGpu, { preferGpu = it }, enabled = !running && !importing)
             }
@@ -152,7 +160,8 @@ fun InferenceBenchmarkScreen() {
                                     modelPath = modelPath.trim(),
                                     format = format,
                                     preferAccelerator = runtimeId == "litert" && preferGpu,
-                                    auxiliaryPath = tokenizerPath.takeIf { runtimeId == "executorch" }
+                                    auxiliaryPath = tokenizerPath.takeIf { runtimeId == "executorch" },
+                                    useMemoryMapping = runtimeId == "llama_cpp" && useMemoryMapping
                                 ))
                                 if (!load.loaded) {
                                     return@runCatching RuntimeBenchmarkResult(runtime.descriptor.displayName, File(modelPath).name, load.selectedBackend, load.initializationMillis, 0, 0, 0.0, 0, 0, "", load.errorMessage)
