@@ -27,7 +27,8 @@ class LlamaCppInferenceRuntime : InferenceRuntime {
                 request.modelPath,
                 contextSize = 2048,
                 threads = (Runtime.getRuntime().availableProcessors() - 1).coerceAtLeast(2),
-                gpuLayers = 0
+                gpuLayers = 0,
+                useMemoryMapping = request.useMemoryMapping
             )
             if (loaded == -1L) {
                 RuntimeLoadResult(false, "Not built", (System.nanoTime() - started) / 1_000_000L, "llama.cpp is disabled in this APK. Rebuild with -PwithLlamaCpp=true.")
@@ -58,7 +59,7 @@ class LlamaCppInferenceRuntime : InferenceRuntime {
 
     private object NativeLlamaBridge {
         init { System.loadLibrary("rembrandt_llama_jni") }
-        external fun load(path: String, contextSize: Int, threads: Int, gpuLayers: Int): Long
+        external fun load(path: String, contextSize: Int, threads: Int, gpuLayers: Int, useMemoryMapping: Boolean): Long
         external fun generate(handle: Long, prompt: String, maxTokens: Int, temperature: Float): String
         external fun release(handle: Long)
     }
