@@ -33,7 +33,9 @@ data class ModelLoadRequest(
     val preferAccelerator: Boolean = true,
     val maxMemoryBytes: Long? = null,
     /** Required by runtimes whose model artifact references a separate tokenizer/config file. */
-    val auxiliaryPath: String? = null
+    val auxiliaryPath: String? = null,
+    /** llama.cpp: allow file-backed model mapping instead of eagerly reading all weights. */
+    val useMemoryMapping: Boolean = true
 )
 
 data class RuntimeLoadResult(
