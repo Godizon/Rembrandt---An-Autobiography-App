@@ -3,6 +3,7 @@ package com.example.system
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.Typeface
@@ -114,18 +115,28 @@ object OverlayWindowHost {
         val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         fun dp(v: Int): Int = (v * ctx.resources.displayMetrics.density).toInt()
 
+        val isDark = (ctx.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
+        val primaryColor = Color.parseColor(if (isDark) "#E09A78" else "#9B4D32")
+        val onPrimaryColor = Color.parseColor(if (isDark) "#3A1306" else "#FFFFFF")
+        val surfaceColor = Color.parseColor(if (isDark) "#221D17" else "#FFFCF6")
+        val surfaceAltColor = Color.parseColor(if (isDark) "#2B241C" else "#F0E7D8")
+        val borderColor = Color.parseColor(if (isDark) "#493B2E" else "#DED0BA")
+        val inkColor = Color.parseColor(if (isDark) "#F3EADD" else "#292019")
+        val mutedInkColor = Color.parseColor(if (isDark) "#B9AA98" else "#615346")
+        val sageColor = Color.parseColor(if (isDark) "#A1B795" else "#526B50")
+
         fun styledBtn(label: String, primary: Boolean, onClick: () -> Unit): Button {
             return Button(ctx).apply {
                 text = label
                 isAllCaps = false
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-                setTextColor(if (primary) Color.WHITE else Color.parseColor("#231C16"))
+                setTextColor(if (primary) onPrimaryColor else inkColor)
                 background = GradientDrawable().apply {
-                    setColor(Color.parseColor(if (primary) "#9E472A" else "#F2EAD9"))
+                    setColor(if (primary) primaryColor else surfaceAltColor)
                     cornerRadius = dp(12).toFloat()
-                    if (!primary) setStroke(dp(1), Color.parseColor("#D8C9AE"))
+                    if (!primary) setStroke(dp(1), borderColor)
                 }
-                minimumHeight = dp(40)
+                minimumHeight = dp(48)
                 setPadding(dp(10), dp(6), dp(10), dp(6))
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
                 setOnClickListener { onClick() }
@@ -151,9 +162,9 @@ object OverlayWindowHost {
             val pad = dp(18)
             setPadding(pad, pad, pad, pad)
             background = GradientDrawable().apply {
-                setColor(Color.parseColor("#FAF6EE"))
+                setColor(surfaceColor)
                 cornerRadius = dp(20).toFloat()
-                setStroke(dp(1), Color.parseColor("#D8C9AE"))
+                setStroke(dp(1), borderColor)
             }
             elevation = dp(12).toFloat()
         }
@@ -166,15 +177,18 @@ object OverlayWindowHost {
                 else -> "REMBRANDT · MEMORY NUDGE"
             }
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-            setTextColor(Color.parseColor("#9E472A"))
+            setTextColor(primaryColor)
             typeface = Typeface.DEFAULT_BOLD
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         val closeBtn = TextView(ctx).apply {
             text = "✕"
+            contentDescription = "Dismiss overlay"
+            gravity = Gravity.CENTER
+            minWidth = dp(48)
+            minHeight = dp(48)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f)
-            setTextColor(Color.parseColor("#6B5E52"))
-            setPadding(dp(8), dp(2), dp(4), dp(2))
+            setTextColor(mutedInkColor)
             setOnClickListener { onClose() }
         }
         headerRow.addView(badge)
@@ -184,15 +198,15 @@ object OverlayWindowHost {
         val titleView = TextView(ctx).apply {
             text = title
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
-            setTextColor(Color.parseColor("#231C16"))
+            setTextColor(inkColor)
             typeface = Typeface.SERIF
-            setPadding(0, dp(8), 0, dp(4))
+            setPadding(0, dp(4), 0, dp(4))
         }
         card.addView(titleView)
         if (kind == AlertDispatcher.KIND_MISSED_REPLY && messageTimestamp > 0L) {
             val ageView = TextView(ctx).apply {
                 setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
-                setTextColor(Color.parseColor("#9E472A"))
+                setTextColor(primaryColor)
                 setPadding(0, 0, 0, dp(8))
             }
             val senderLabel = title.substringBefore(" messaged you ").ifBlank { title }
@@ -217,7 +231,7 @@ object OverlayWindowHost {
         card.addView(TextView(ctx).apply {
             text = subtitle
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            setTextColor(Color.parseColor("#5A4E43"))
+            setTextColor(mutedInkColor)
             setPadding(0, 0, 0, dp(12))
         })
 
@@ -270,18 +284,18 @@ object OverlayWindowHost {
                 val participantsInput = EditText(ctx).apply {
                     hint = "With whom? (e.g. Rohan, Maya)"
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-                    setTextColor(Color.parseColor("#231C16"))
-                    setHintTextColor(Color.parseColor("#8A7C6E"))
+                    setTextColor(inkColor)
+                    setHintTextColor(mutedInkColor)
                     background = GradientDrawable().apply {
-                        setColor(Color.parseColor("#FFFDF8"))
+                        setColor(surfaceAltColor)
                         cornerRadius = dp(10).toFloat()
-                        setStroke(dp(1), Color.parseColor("#D8C9AE"))
+                        setStroke(dp(1), borderColor)
                     }
                     setPadding(dp(12), dp(10), dp(12), dp(10))
                 }
                 val sharePreview = TextView(ctx).apply {
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
-                    setTextColor(Color.parseColor("#3F6A4F"))
+                    setTextColor(sageColor)
                     typeface = Typeface.DEFAULT_BOLD
                     setPadding(0, dp(6), 0, dp(8))
                 }
@@ -352,7 +366,7 @@ object OverlayWindowHost {
                         "This may be a meeting or deadline. Save it as a memory, or choose when you want to be reminded."
                     }
                     setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
-                    setTextColor(Color.parseColor("#5A4E43"))
+                    setTextColor(mutedInkColor)
                     setPadding(0, dp(4), 0, dp(10))
                 })
                 val row = hRow()
@@ -400,7 +414,7 @@ object OverlayWindowHost {
                         card.addView(CheckBox(ctx).apply {
                             text = item.text
                             isChecked = item.done
-                            setTextColor(Color.parseColor("#231C16"))
+                            setTextColor(inkColor)
                             setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
                             setOnCheckedChangeListener { _, _ ->
                                 ioScope.launch {

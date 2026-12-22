@@ -6,13 +6,16 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
@@ -51,7 +54,11 @@ private enum class RouteTravelMode(val mapsValue: String, val label: String) {
 }
 
 @Composable
-fun RouteIntelligenceScreen(savedPlaces: List<PlaceTaskEntity> = emptyList(), modifier: Modifier = Modifier) {
+fun RouteIntelligenceScreen(
+    savedPlaces: List<PlaceTaskEntity> = emptyList(),
+    showHeader: Boolean = true,
+    modifier: Modifier = Modifier
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var isFetchingLocation by rememberSaveable { mutableStateOf(false) }
@@ -92,15 +99,25 @@ fun RouteIntelligenceScreen(savedPlaces: List<PlaceTaskEntity> = emptyList(), mo
         }
     }
 
-    Column(
-        modifier = modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 18.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp)
+    Box(
+        modifier = modifier.fillMaxSize(),
+        contentAlignment = Alignment.TopCenter
     ) {
-        StudioScreenHeader(
-            eyebrow = "MEMORY STUDIO · JOURNEYS",
-            title = "Route Intelligence",
-            description = "Plan a journey, revisit a route, and continue with live navigation."
-        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .widthIn(max = 680.dp)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 16.dp, vertical = if (showHeader) 18.dp else 6.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+        if (showHeader) {
+            StudioScreenHeader(
+                eyebrow = "MEMORY STUDIO · JOURNEYS",
+                title = "Route Intelligence",
+                description = "Plan a journey, revisit a route, and continue with live navigation."
+            )
+        }
 
         Card(modifier = Modifier.fillMaxWidth()) {
             Column(
@@ -214,6 +231,7 @@ fun RouteIntelligenceScreen(savedPlaces: List<PlaceTaskEntity> = emptyList(), mo
                 Text("What happens next", style = MaterialTheme.typography.titleMedium)
                 Text("Google Maps calculates available routes and provides current navigation and traffic information. Recent routes are stored locally on this device. Rembrandt does not yet calculate independent ETAs or rank route alternatives.", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             }
+        }
         }
     }
     openedRoute?.let { route ->

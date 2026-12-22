@@ -6,11 +6,19 @@ import android.Manifest
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -22,10 +30,13 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FileUpload
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Schedule
@@ -42,7 +53,12 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -78,10 +94,18 @@ fun SettingsScreen(
     onImportArchiveJson: (String) -> Unit,
     localLlmLabel: String,
     onOpenPetrichor: () -> Unit,
+    onReplayOnboarding: (() -> Unit)? = null,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    var showDiagnostics by rememberSaveable { mutableStateOf(false) }
+    val batteryUnrestricted = remember(permissionHealth) {
+        runCatching {
+            val pm = context.getSystemService(PowerManager::class.java)
+            pm?.isIgnoringBatteryOptimizations(context.packageName) ?: false
+        }.getOrDefault(false)
+    }
 
     val permLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
@@ -140,11 +164,15 @@ fun SettingsScreen(
         }
     }
 
-    LazyColumn(
+    Box(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp)
+        contentAlignment = Alignment.TopCenter
     ) {
+        LazyColumn(
+            modifier = Modifier.fillMaxWidth().widthIn(max = 680.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 96.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
         item {
             Column {
                 Text("Memory Shield & Settings", style = MaterialTheme.typography.displaySmall)
@@ -159,7 +187,6 @@ fun SettingsScreen(
         item {
             Card(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondaryContainer),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Row(
@@ -189,8 +216,7 @@ fun SettingsScreen(
         // 1. Permission Health
         item {
             Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -216,9 +242,13 @@ fun SettingsScreen(
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     PermissionRow(
                         title = "Background Sleep & Autostart",
-                        subtitle = "Set Battery Saver to 'No restrictions' in App Info so OS doesn't kill the reader",
-                        granted = true,
-                        actionLabel = "App Info",
+                        subtitle = if (batteryUnrestricted) {
+                            "Battery optimizations disabled for reliable capture"
+                        } else {
+                            "Allow unrestricted battery use so the OS doesn't pause the reader"
+                        },
+                        granted = batteryUnrestricted,
+                        actionLabel = if (batteryUnrestricted) "App Info" else "Fix",
                         onAction = {
                             val appInfoIntent = Intent(
                                 Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
@@ -312,8 +342,7 @@ fun SettingsScreen(
         // 2. Monitored Apps & Privacy
         item {
             Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -333,8 +362,7 @@ fun SettingsScreen(
         // 3. Evening Digest & Default Alert Modes
         item {
             Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -382,62 +410,10 @@ fun SettingsScreen(
             }
         }
 
-        // 4. Test Triggers Sandbox
+        // 4. Local Backup & Cross-Device Export/Import
         item {
             Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text("Test Overlays & Alerts", style = MaterialTheme.typography.titleLarge)
-                    Text(
-                        text = "Verify how Rembrandt behaves without waiting for real messages or payments.",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                    Button(
-                        onClick = onTestWhatsApp,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("test_whatsapp_button")
-                    ) {
-                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Simulate WhatsApp Missed Reply")
-                    }
-                    OutlinedButton(
-                        onClick = onTestGmail,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("test_gmail_button")
-                    ) {
-                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Simulate Gmail Priority Email")
-                    }
-                    OutlinedButton(
-                        onClick = onTestUpi,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .testTag("test_upi_button")
-                    ) {
-                        Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.width(6.dp))
-                        Text("Simulate UPI Payment & Split")
-                    }
-                }
-            }
-        }
-
-        // 5. Local Backup & Cross-Device Export/Import
-        item {
-            Card(
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
                 modifier = Modifier.fillMaxWidth()
             ) {
                 Column(
@@ -449,7 +425,7 @@ fun SettingsScreen(
                         text = if (settings.lastBackupAt > 0L) {
                             "Last archive exported at ${formatTimeShort(settings.lastBackupAt)}"
                         } else {
-                            "Export your memories, rules, splits, and place tasks as an encrypted-safe local file to move across devices."
+                            "Export your memories, rules, splits, and place tasks as a local file to move across devices."
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -482,13 +458,101 @@ fun SettingsScreen(
             }
         }
 
+        // 5. Collapsed Advanced / Diagnostics & Simulators
         item {
-            Text(
-                text = "Rembrandt  •  v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.65f),
-                modifier = Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 12.dp)
-            )
+            Card(
+                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
+                modifier = Modifier.fillMaxWidth()
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { showDiagnostics = !showDiagnostics }
+                            .padding(16.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Diagnostics & Simulators", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                text = "Test overlays and alerts without waiting for real messages.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Icon(
+                            imageVector = if (showDiagnostics) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                            contentDescription = if (showDiagnostics) "Collapse diagnostics" else "Expand diagnostics",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    AnimatedVisibility(
+                        visible = showDiagnostics,
+                        enter = fadeIn() + expandVertically(),
+                        exit = fadeOut() + shrinkVertically()
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Button(
+                                onClick = onTestWhatsApp,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("test_whatsapp_button")
+                            ) {
+                                Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Simulate WhatsApp Missed Reply")
+                            }
+                            OutlinedButton(
+                                onClick = onTestGmail,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("test_gmail_button")
+                            ) {
+                                Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Simulate Gmail Priority Email")
+                            }
+                            OutlinedButton(
+                                onClick = onTestUpi,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .testTag("test_upi_button")
+                            ) {
+                                Icon(Icons.Rounded.PlayArrow, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Simulate UPI Payment & Split")
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        item {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                if (onReplayOnboarding != null) {
+                    TextButton(
+                        onClick = onReplayOnboarding,
+                        modifier = Modifier.testTag("replay_onboarding_button")
+                    ) {
+                        Text("Replay Welcome Tour")
+                    }
+                }
+                Text(
+                    text = "Rembrandt  •  v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp)
+                )
+            }
+        }
         }
     }
 }

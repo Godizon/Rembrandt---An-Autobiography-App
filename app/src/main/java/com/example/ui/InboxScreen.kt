@@ -67,6 +67,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -128,10 +129,20 @@ fun InboxScreen(
     onSaveGmailToTimeline: (GmailMessageEntity) -> Unit,
     onDraftEmailReply: (GmailMessageEntity) -> Unit,
     onDraftSmsReply: (SmsRecordEntity) -> Unit,
+    requestedEmailId: String? = null,
+    requestedSmsId: String? = null,
+    onEmailRequestConsumed: () -> Unit = {},
+    onSmsRequestConsumed: () -> Unit = {},
+    showHeader: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    var activeTab by rememberSaveable { mutableStateOf(0) } // 0 = SMS, 1 = Gmail, 2 = Calls
+    var activeTab by rememberSaveable { mutableStateOf(0) } // 0 = SMS, 1 = Gmail, 2 = Google Chat, 3 = Calls
+    val (googleChatMessages, gmailOnlyMessages) = remember(gmailMessages) {
+        gmailMessages.partition { it.subject.trimStart().startsWith("Chat", true) && it.subject.contains("•") }
+    }
+    val googleChatCount = googleChatMessages.size
+    val gmailOnlyCount = gmailOnlyMessages.size
     var callSearch by rememberSaveable { mutableStateOf("") }
     var callFilter by rememberSaveable { mutableStateOf("All") }
     var smsFilter by rememberSaveable { mutableStateOf<SmsCategory?>(null) }
@@ -142,6 +153,33 @@ fun InboxScreen(
     var openedSmsId by rememberSaveable { mutableStateOf<String?>(null) }
     var openedEmailId by rememberSaveable { mutableStateOf<String?>(null) }
     var showGmailSetupHelp by rememberSaveable { mutableStateOf(false) }
+
+    LaunchedEffect(requestedEmailId, gmailMessages) {
+        if (requestedEmailId != null) {
+            val match = gmailMessages.firstOrNull { it.id == requestedEmailId }
+            if (match != null) {
+                val isChat = match.subject.trimStart().startsWith("Chat", true) && match.subject.contains("•")
+                activeTab = if (isChat) 2 else 1
+                selectedGenre = null
+                gmailSearch = ""
+                openedEmailId = match.id
+                onEmailRequestConsumed()
+            }
+        }
+    }
+
+    LaunchedEffect(requestedSmsId, smsRecords) {
+        if (requestedSmsId != null) {
+            val match = smsRecords.firstOrNull { it.id == requestedSmsId }
+            if (match != null) {
+                activeTab = 0
+                smsFilter = null
+                smsSearch = ""
+                openedSmsId = match.id
+                onSmsRequestConsumed()
+            }
+        }
+    }
 
     val smsPermLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
@@ -227,17 +265,14 @@ fun InboxScreen(
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                StudioScreenHeader(
-                    title = "Your Vault",
-                    description = "Messages, money and correspondence, kept in one searchable archive.",
-                    eyebrow = "MEMORY STUDIO · VAULT"
-                )
-                Text(
-                    text = "Browse by source",
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (showHeader) {
+                    StudioScreenHeader(
+                        title = "Your Archive",
+                        description = "Messages, money and correspondence, kept in one searchable archive.",
+                        eyebrow = "MEMORY STUDIO · ARCHIVE"
+                    )
+                }
                 LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     item {
                         FilterChip(selected = activeTab == 0, onClick = { activeTab = 0 },
@@ -245,16 +280,16 @@ fun InboxScreen(
                     }
                     item {
                         FilterChip(selected = activeTab == 1, onClick = { activeTab = 1 },
-                            label = { Text("Gmail · ${gmailMessages.count { !(it.subject.trimStart().startsWith("Chat", true) && it.subject.contains("•")) }}") },
+                            label = { Text("Gmail · $gmailOnlyCount") },
                             modifier = Modifier.testTag("inbox_tab_gmail"))
                     }
                     item {
-                        FilterChip(selected = activeTab == 3, onClick = { activeTab = 3 },
-                            label = { Text("Google Chat · ${gmailMessages.count { it.subject.trimStart().startsWith("Chat", true) && it.subject.contains("•") }}") },
+                        FilterChip(selected = activeTab == 2, onClick = { activeTab = 2 },
+                            label = { Text("Google Chat · $googleChatCount") },
                             modifier = Modifier.testTag("inbox_tab_google_chat"))
                     }
                     item {
-                        FilterChip(selected = activeTab == 2, onClick = { activeTab = 2 },
+                        FilterChip(selected = activeTab == 3, onClick = { activeTab = 3 },
                             label = { Text("Calls · ${callLogs.size}") }, modifier = Modifier.testTag("inbox_tab_calls"))
                     }
                 }
@@ -453,15 +488,11 @@ fun InboxScreen(
                     )
                 }
             }
-        } else if (activeTab == 1 || activeTab == 3) {
-            val sourceMessages = gmailMessages.filter { mail ->
-                val isChat = mail.subject.trimStart().startsWith("Chat", ignoreCase = true) && mail.subject.contains("•")
-                if (activeTab == 3) isChat else !isChat
-            }
+        } else if (activeTab == 1 || activeTab == 2) {
+            val sourceMessages = if (activeTab == 2) googleChatMessages else gmailOnlyMessages
             item {
                 Card(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -474,10 +505,10 @@ fun InboxScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
-                                Text(if (activeTab == 3) "Google Chat Archive" else "Gmail Reader & Categorizer", style = MaterialTheme.typography.titleLarge)
+                                Text(if (activeTab == 2) "Google Chat Archive" else "Gmail Reader & Categorizer", style = MaterialTheme.typography.titleLarge)
                                 Text(
                                     text = gmailSyncStatus
-                                        ?: if (activeTab == 3) "Chat conversations delivered through Gmail, kept separate from email." else "Tap any email to read inside Rembrandt, change genre, or mark Promo/Spam.",
+                                        ?: if (activeTab == 2) "Chat conversations delivered through Gmail, kept separate from email." else "Tap any email to read inside Rembrandt, change genre, or mark Promo/Spam.",
                                     style = MaterialTheme.typography.bodySmall,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -512,11 +543,11 @@ fun InboxScreen(
                                 onClick = { gmailViewBySender = true },
                                 label = { Text("By Sender (${sourceMessages.map { it.senderEmail }.distinct().size})") }
                             )
-                            FilterChip(
-                                selected = showGmailSetupHelp,
-                                onClick = { showGmailSetupHelp = !showGmailSetupHelp },
-                                label = { Text("OAuth Setup") }
-                            )
+                            TextButton(
+                                onClick = { showGmailSetupHelp = !showGmailSetupHelp }
+                            ) {
+                                Text(if (showGmailSetupHelp) "Hide setup help" else "Connection help")
+                            }
                         }
 
                         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -752,21 +783,23 @@ fun InboxScreen(
                 }
             }
             item {
-                OutlinedTextField(
-                    value = callSearch,
-                    onValueChange = { callSearch = it },
-                    placeholder = { Text("Search name or phone number…") },
-                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                    singleLine = true,
-                    modifier = Modifier.fillMaxWidth().testTag("call_history_search")
-                )
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    items(listOf("All", "Incoming", "Outgoing", "Missed", "Rejected")) { filter ->
-                        FilterChip(
-                            selected = callFilter == filter,
-                            onClick = { callFilter = filter },
-                            label = { Text(filter) }
-                        )
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    OutlinedTextField(
+                        value = callSearch,
+                        onValueChange = { callSearch = it },
+                        placeholder = { Text("Search name or phone number…") },
+                        leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth().testTag("call_history_search")
+                    )
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(listOf("All", "Incoming", "Outgoing", "Missed", "Rejected")) { filter ->
+                            FilterChip(
+                                selected = callFilter == filter,
+                                onClick = { callFilter = filter },
+                                label = { Text(filter) }
+                            )
+                        }
                     }
                 }
             }

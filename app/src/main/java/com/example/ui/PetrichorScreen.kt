@@ -399,7 +399,8 @@ fun PetrichorScreen(
                             ),
                             border = if (msg.isUser) null else BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier
-                                .widthIn(max = 330.dp)
+                                .fillMaxWidth(0.84f)
+                                .widthIn(max = 560.dp)
                                 .then(if (msg.isStreaming) Modifier else Modifier.animateContentSize())
                         ) {
                             Column(
@@ -445,7 +446,7 @@ fun PetrichorScreen(
                                                         tts.speak(msg.text, TextToSpeech.QUEUE_FLUSH, null, msg.id)
                                                     }
                                                 },
-                                                modifier = Modifier.size(32.dp)
+                                                modifier = Modifier
                                             ) {
                                                 Icon(
                                                     imageVector = if (speakingMessageId == msg.id) {
@@ -487,120 +488,128 @@ fun PetrichorScreen(
                 color = MaterialTheme.colorScheme.surface,
                 modifier = Modifier.fillMaxWidth()
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    OutlinedTextField(
-                        value = inputText,
-                        onValueChange = { inputText = it },
-                        placeholder = { Text("Ask Petrichor anything offline...") },
-                        maxLines = 3,
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("petrichor_input_field")
-                    )
-                    IconButton(
-                        onClick = {
-                            if (isListening) {
-                                speechRecognizer?.cancel()
-                                speechRecognizer?.destroy()
-                                speechRecognizer = null
-                                isListening = false
-                                speechStatus = "Listening stopped."
-                            } else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
-                                speechRecognizer = startLocalEnglishRecognition(context, { isListening = it }, { inputText = it }, { speechStatus = it })
-                            } else speechPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
-                        },
-                        enabled = !llmStatus.isGenerating
-                    ) {
-                        Icon(
-                            imageVector = if (isListening) Icons.Rounded.MicOff else Icons.Rounded.Mic,
-                            contentDescription = if (isListening) "Stop voice typing" else "Start offline English voice typing"
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    speechStatus?.let { status ->
+                        Text(
+                            status,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 6.dp)
                         )
                     }
-                    if (llmStatus.isGenerating) {
-                        Button(
-                            onClick = onStopGeneration,
-                            modifier = Modifier.testTag("petrichor_stop_button")
-                        ) {
-                            Icon(Icons.Rounded.Stop, contentDescription = "Stop generating")
-                        }
-                    } else {
-                        Button(
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 12.dp, vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = inputText,
+                            onValueChange = { inputText = it },
+                            placeholder = { Text("Ask Petrichor anything offline...") },
+                            maxLines = 3,
+                            modifier = Modifier
+                                .weight(1f)
+                                .testTag("petrichor_input_field")
+                        )
+                        IconButton(
                             onClick = {
-                                val text = inputText.trim()
-                                if (text.isNotBlank()) {
-                                    inputText = ""
-                                    onSendMessage(text)
-                                }
+                                if (isListening) {
+                                    speechRecognizer?.cancel()
+                                    speechRecognizer?.destroy()
+                                    speechRecognizer = null
+                                    isListening = false
+                                    speechStatus = "Listening stopped."
+                                } else if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
+                                    speechRecognizer = startLocalEnglishRecognition(context, { isListening = it }, { inputText = it }, { speechStatus = it })
+                                } else speechPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
                             },
-                            enabled = inputText.isNotBlank(),
-                            modifier = Modifier.testTag("petrichor_send_button")
+                            enabled = !llmStatus.isGenerating
                         ) {
-                            Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = "Send to Petrichor")
+                            Icon(
+                                imageVector = if (isListening) Icons.Rounded.MicOff else Icons.Rounded.Mic,
+                                contentDescription = if (isListening) "Stop voice typing" else "Start offline English voice typing"
+                            )
+                        }
+                        if (llmStatus.isGenerating) {
+                            Button(
+                                onClick = onStopGeneration,
+                                modifier = Modifier.testTag("petrichor_stop_button")
+                            ) {
+                                Icon(Icons.Rounded.Stop, contentDescription = "Stop generating")
+                            }
+                        } else {
+                            Button(
+                                onClick = {
+                                    val text = inputText.trim()
+                                    if (text.isNotBlank()) {
+                                        inputText = ""
+                                        onSendMessage(text)
+                                    }
+                                },
+                                enabled = inputText.isNotBlank(),
+                                modifier = Modifier.testTag("petrichor_send_button")
+                            ) {
+                                Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = "Send to Petrichor")
+                            }
                         }
                     }
-                }
-                speechStatus?.let { status ->
-                    Text(status, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp))
                 }
             }
         }
 
         if (llmStatus.isLoading) {
-            val transition = rememberInfiniteTransition(label = "petrichor-thinking")
-            val pulse by transition.animateFloat(
-                initialValue = 0.88f,
-                targetValue = 1.12f,
-                animationSpec = infiniteRepeatable(
-                    animation = tween(durationMillis = 850),
-                    repeatMode = RepeatMode.Reverse
-                ),
-                label = "petrichor-pulse"
-            )
+            val reducedMotion = rememberReducedMotion()
+            val pulse = if (reducedMotion) {
+                1f
+            } else {
+                val transition = rememberInfiniteTransition(label = "petrichor-warming")
+                val value by transition.animateFloat(
+                    initialValue = 0.9f,
+                    targetValue = 1.08f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(durationMillis = 850),
+                        repeatMode = RepeatMode.Reverse
+                    ),
+                    label = "petrichor-pulse"
+                )
+                value
+            }
             Surface(
-                color = MaterialTheme.colorScheme.scrim.copy(alpha = 0.58f),
-                modifier = Modifier.fillMaxSize()
+                color = MaterialTheme.colorScheme.secondaryContainer,
+                contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                shape = RoundedCornerShape(16.dp),
+                tonalElevation = 4.dp,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(horizontal = 16.dp, vertical = 12.dp)
+                    .fillMaxWidth()
             ) {
-                Box(
-                    modifier = Modifier.fillMaxSize(),
-                    contentAlignment = Alignment.Center
+                Row(
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-                        modifier = Modifier.padding(28.dp)
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(horizontal = 28.dp, vertical = 26.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(12.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.AutoAwesome,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.primary,
-                                modifier = Modifier.size((34f * pulse).dp)
-                            )
-                            Text(
-                                text = if (llmStatus.isLoading) "Waking Petrichor…" else "Petrichor is thinking…",
-                                style = MaterialTheme.typography.titleMedium
-                            )
-                            Text(
-                                text = if (llmStatus.isLoading) "Loading the on-device brain" else "Crafting your reply privately on this device",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                            CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(24.dp))
-                            if (llmStatus.isGenerating) {
-                                TextButton(onClick = onStopGeneration) { Text("Stop") }
-                            }
-                        }
+                    Icon(
+                        imageVector = Icons.Rounded.AutoAwesome,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size((22f * pulse).dp)
+                    )
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(
+                            text = "Waking Petrichor locally…",
+                            style = MaterialTheme.typography.titleSmall
+                        )
+                        Text(
+                            text = "You can still read your messages while the on-device model warms up.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSecondaryContainer
+                        )
                     }
+                    CircularProgressIndicator(strokeWidth = 2.dp, modifier = Modifier.size(20.dp))
                 }
             }
         }

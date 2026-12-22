@@ -576,6 +576,12 @@ class RembrandtViewModel @JvmOverloads constructor(
         }
     }
 
+    fun restoreMemory(entry: MemoryEntryEntity) {
+        viewModelScope.launch {
+            repository.saveMemory(entry)
+        }
+    }
+
     // --- Watch Rules & Missed Replies ---
 
     fun addWatchRule(
@@ -1431,7 +1437,7 @@ class RembrandtViewModel @JvmOverloads constructor(
         _petrichorMessages.update {
             it + PetrichorChatMessage(
                 isUser = false,
-                text = "Replying to \${source.senderOrTitle}:\n“\${source.contentText.take(500)}”\n\nWhat would you like to say? Type your own wording or describe the reply you want me to write. I won't open WhatsApp, SMS or email until you approve the draft.",
+                text = "Replying to ${source.senderOrTitle}:\n“${source.contentText.take(500)}”\n\nWhat would you like to say? Type your own wording or describe the reply you want me to write. I won't open WhatsApp, SMS or email until you approve the draft.",
                 sourceTag = "Petrichor · Reply setup"
             )
         }
@@ -1450,7 +1456,7 @@ class RembrandtViewModel @JvmOverloads constructor(
         val source = CapturedNotificationEntity(
             packageName = "com.google.android.gm", appLabel = "Gmail",
             category = NotificationCategory.EMAIL.name, senderOrTitle = email.senderName,
-            contentText = "Subject: \${email.subject}\n\${email.bodyText.ifBlank { email.snippet }}"
+            contentText = "Subject: ${email.subject}\n${email.bodyText.ifBlank { email.snippet }}"
         )
         beginReplyDraft(source, "email reply", email.senderEmail)
     }

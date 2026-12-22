@@ -2,8 +2,9 @@
     <string name="app_name">Rembrandt</string>
     <string name="notification_listener_label">Rembrandt Memory Reader</string>
     <string name="tab_command">Today</string>
-    <string name="tab_timeline">Timeline</string>
+    <string name="tab_timeline">Journal</string>
     <string name="tab_inbox">Inbox</string>
+    <string name="tab_life">Life</string>
     <string name="tab_watchers">Watchers</string>
     <string name="tab_reminders">Reminders</string>
     <string name="tab_places">Places</string>
@@ -23,4 +24,7 @@
     <string name="petrichor_label">Petrichor</string>
     <string name="cd_open_petrichor">Open Petrichor assistant</string>
     <string name="cd_voice_ask">Speak question to Petrichor</string>
+    <string name="cd_empty_inbox">Calm tied envelopes and tea illustration</string>
+    <string name="cd_empty_reminders">Pocket hourglass and olive leaf illustration</string>
+    <string name="cd_search_archive">Search archive</string>
 </resources>

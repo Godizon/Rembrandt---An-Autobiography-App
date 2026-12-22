@@ -15,7 +15,7 @@ private val RembrandtLightColorScheme = lightColorScheme(
     onPrimary = Color.White,
     primaryContainer = TerracottaContainer,
     onPrimaryContainer = OnTerracottaContainer,
-    secondary = AntiqueOchre,
+    secondary = OchreTextLight,
     onSecondary = Color.White,
     secondaryContainer = OchreContainer,
     onSecondaryContainer = OnOchreContainer,
@@ -33,7 +33,7 @@ private val RembrandtLightColorScheme = lightColorScheme(
     surfaceContainerLow = ParchmentBackground,
     surfaceContainer = VellumSurface,
     surfaceContainerHigh = ParchmentContainerHigh,
-    outline = SepiaInkMuted,
+    outline = ParchmentBorderInteractive,
     outlineVariant = ParchmentHairline,
     error = CrimsonError,
     onError = Color.White,
@@ -56,25 +56,25 @@ private val RembrandtDarkColorScheme = darkColorScheme(
     onTertiaryContainer = Color(0xFFC5F2D4),
     background = StudioBackground,
     onBackground = WarmIvoryText,
-    surface = StudioSurface,
+    surface = StudioSurfaceLow,
     onSurface = WarmIvoryText,
-    surfaceVariant = StudioSurfaceHigh,
+    surfaceVariant = StudioSurface,
     onSurfaceVariant = WarmTaupeMuted,
-    surfaceContainerLowest = StudioBackground,
-    surfaceContainerLow = StudioSurface,
+    surfaceContainerLowest = StudioBackgroundLowest,
+    surfaceContainerLow = StudioSurfaceLow,
     surfaceContainer = StudioSurface,
     surfaceContainerHigh = StudioSurfaceHigh,
-    outline = WarmTaupeMuted,
+    outline = StudioBorderInteractive,
     outlineVariant = StudioHairline,
     error = Color(0xFFFFB4AB),
     onError = Color(0xFF690005)
 )
 
 val RembrandtShapes = Shapes(
-    small = RoundedCornerShape(12.dp),
+    small = RoundedCornerShape(10.dp),
     medium = RoundedCornerShape(18.dp),
     large = RoundedCornerShape(24.dp),
-    extraLarge = RoundedCornerShape(30.dp)
+    extraLarge = RoundedCornerShape(28.dp)
 )
 
 @Composable

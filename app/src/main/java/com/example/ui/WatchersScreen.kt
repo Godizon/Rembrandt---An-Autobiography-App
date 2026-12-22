@@ -86,6 +86,12 @@ import com.example.domain.LocalJournalSummarizer
 import com.example.domain.PeopleResolver
 import java.io.File
 
+enum class WatchersMode {
+    ALL,
+    REPLIES_ONLY,
+    UPI_ONLY
+}
+
 private enum class WatchersTab(val label: String) {
     REPLIES("Reply Watchdog"),
     UPI("UPI & Splits")
@@ -122,10 +128,21 @@ fun WatchersScreen(
     onAttachBillToExpense: (String, Uri) -> Unit,
     onToggleExpenseSettled: (String, Boolean) -> Unit,
     onDeleteExpense: (String) -> Unit,
+    mode: WatchersMode = WatchersMode.ALL,
+    showHeader: Boolean = true,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    var activeTab by remember { mutableStateOf(WatchersTab.REPLIES) }
+    var selectedTab by remember {
+        mutableStateOf(
+            if (mode == WatchersMode.UPI_ONLY) WatchersTab.UPI else WatchersTab.REPLIES
+        )
+    }
+    val activeTab = when (mode) {
+        WatchersMode.REPLIES_ONLY -> WatchersTab.REPLIES
+        WatchersMode.UPI_ONLY -> WatchersTab.UPI
+        WatchersMode.ALL -> selectedTab
+    }
     var showAddRuleDialog by remember { mutableStateOf(false) }
     var showPeopleDirectory by remember { mutableStateOf(false) }
     var showBatteryGuideDialog by remember { mutableStateOf(false) }
@@ -147,21 +164,27 @@ fun WatchersScreen(
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp)
     ) {
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                StudioScreenHeader(
-                    eyebrow = "MEMORY STUDIO · WATCHERS",
-                    title = "Watchers",
-                    description = "Keep track of replies, people and shared expenses."
-                )
-                SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                    WatchersTab.entries.forEachIndexed { idx, tab ->
-                        SegmentedButton(
-                            selected = activeTab == tab,
-                            onClick = { activeTab = tab },
-                            shape = SegmentedButtonDefaults.itemShape(idx, WatchersTab.entries.size)
-                        ) {
-                            Text(tab.label)
+        if (showHeader || mode == WatchersMode.ALL) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    if (showHeader) {
+                        StudioScreenHeader(
+                            eyebrow = "MEMORY STUDIO · WATCHERS",
+                            title = "Watchers",
+                            description = "Keep track of replies, people and shared expenses."
+                        )
+                    }
+                    if (mode == WatchersMode.ALL) {
+                        SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+                            WatchersTab.entries.forEachIndexed { idx, tab ->
+                                SegmentedButton(
+                                    selected = activeTab == tab,
+                                    onClick = { selectedTab = tab },
+                                    shape = SegmentedButtonDefaults.itemShape(idx, WatchersTab.entries.size)
+                                ) {
+                                    Text(tab.label)
+                                }
+                            }
                         }
                     }
                 }
