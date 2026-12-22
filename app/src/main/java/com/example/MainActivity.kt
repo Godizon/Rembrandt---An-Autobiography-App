@@ -482,6 +482,8 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
                             recurringPayments = recurringPayments,
                             graphNodes = knowledgeNodes,
                             graphEdges = knowledgeEdges,
+                            smartInbox = messageInsights,
+                            onUpdateCommitment = viewModel::updateCommitmentStatus,
                             onConfirmEvent = viewModel::confirmEvent,
                             onDismissEvent = viewModel::dismissEvent,
                             onConfirmRecurring = viewModel::confirmRecurringPayment,
