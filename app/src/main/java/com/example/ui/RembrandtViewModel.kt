@@ -1337,8 +1337,7 @@ class RembrandtViewModel @JvmOverloads constructor(
                             continuePetrichorChat(query)
                         }
                     }
-                },
-                taskProfile = InferenceTaskProfile.ACTION_CLASSIFICATION
+                }
             )
             return
         }
@@ -1369,8 +1368,8 @@ class RembrandtViewModel @JvmOverloads constructor(
                         text = "I've saved this to your timeline as a memory: ${intent.title}.",
                         sourceTag = "Petrichor · App Action"
                     )
-                },
-                taskProfile = InferenceTaskProfile.ACTION_CLASSIFICATION.onFailure { error ->
+                }
+            }.onFailure { error ->
                 _petrichorMessages.update {
                     it + PetrichorChatMessage(
                         isUser = false,
@@ -1600,6 +1599,16 @@ class RembrandtViewModel @JvmOverloads constructor(
                 if (paymentMatches.isNotEmpty()) {
                     appendLine("RECURRING PAYMENT CANDIDATES (unconfirmed unless marked):")
                     paymentMatches.forEach { appendLine("- ${it.payee}: ₹${it.typicalAmount}, ${it.cadence}, confirmed=${it.isConfirmed}") }
+                }
+                val commitmentMatches = smartInbox.value
+                    .filter { it.commitmentText != null && it.status == "OPEN" }
+                    .sortedBy { it.dueAt ?: it.sourceTimestamp }
+                    .take(12)
+                if (commitmentMatches.isNotEmpty()) {
+                    appendLine("OPEN CONVERSATION COMMITMENTS (automatically extracted; verify before relying on them):")
+                    commitmentMatches.forEach { item ->
+                        appendLine("- ${item.sender} via ${item.appLabel}: ${item.commitmentText}; dueAt=${item.dueAt ?: "not specified"}; category=${item.category}")
+                    }
                 }
             }
 
