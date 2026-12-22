@@ -138,6 +138,10 @@
             android:exported="false" />
 
         <receiver
+            android:name=".system.MorningBriefingReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".system.OverlayActionReceiver"
             android:exported="false" />
 
