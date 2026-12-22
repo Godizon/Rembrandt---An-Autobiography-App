@@ -458,6 +458,13 @@ class RembrandtRepository(
             timestamp = timestamp,
             dayKey = dayKey
         )
+        db.notificationDao().getNotificationById(id)?.let { notification ->
+            if (notification.category == NotificationCategory.MESSAGE.name ||
+                notification.category == NotificationCategory.EMAIL.name
+            ) {
+                db.messageInsightDao().upsert(com.example.domain.SmartInboxAnalyzer.analyze(notification))
+            }
+        }
     }
 
     suspend fun getCapturedSignalsSince(sinceMillis: Long): List<CapturedNotificationEntity> =
@@ -491,6 +498,9 @@ class RembrandtRepository(
             dao.markReplied(id)
         } else {
             dao.markConversationReplied(target.packageName, target.senderOrTitle, target.timestamp)
+        }
+        db.messageInsightDao().findBySourceNotification(id)?.let { insight ->
+            db.messageInsightDao().updateStatus(insight.id, "DONE")
         }
     }
 
