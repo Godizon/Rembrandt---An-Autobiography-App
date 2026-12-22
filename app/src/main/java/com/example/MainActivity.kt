@@ -88,6 +88,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.system.AlertDispatcher
 import com.example.ui.InboxScreen
+import com.example.ui.InferenceBenchmarkScreen
 import com.example.ui.PetrichorScreen
 import com.example.ui.PetrichorCommandCentreScreen
 import com.example.ui.PendingUpiDraft
@@ -121,7 +122,8 @@ private enum class RembrandtRoute(
     ROUTES("routes", R.string.tab_routes, Icons.Rounded.Map, Icons.Outlined.Map),
     SMART_INBOX("smart_inbox", R.string.tab_smart_inbox, Icons.Rounded.Forum, Icons.Outlined.Forum),
     VISION("vision", R.string.tab_vision, Icons.Rounded.Visibility, Icons.Outlined.Visibility),
-    SETTINGS("settings", R.string.tab_settings, Icons.Rounded.Tune, Icons.Outlined.Tune)
+    SETTINGS("settings", R.string.tab_settings, Icons.Rounded.Tune, Icons.Outlined.Tune),
+    BENCHMARK("benchmark", R.string.tab_benchmark, Icons.Rounded.Tune, Icons.Outlined.Tune)
 }
 
 class MainActivity : ComponentActivity() {
@@ -381,7 +383,8 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
                             currentRoute == RembrandtRoute.ROUTES.route ||
                             currentRoute == RembrandtRoute.WATCHERS.route ||
                             currentRoute == RembrandtRoute.VISION.route ||
-                            currentRoute == RembrandtRoute.SETTINGS.route
+                            currentRoute == RembrandtRoute.SETTINGS.route ||
+                            currentRoute == RembrandtRoute.BENCHMARK.route
                             NavigationBarItem(
                                 selected = moreSelected,
                                 onClick = { showMoreNavigation = true },
@@ -404,7 +407,8 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
                                     RembrandtRoute.PLACES to "Places",
                                     RembrandtRoute.ROUTES to "Route Intelligence",
                                     RembrandtRoute.VISION to "Rembrandt Vision",
-                                    RembrandtRoute.SETTINGS to "Settings"
+                                    RembrandtRoute.SETTINGS to "Settings",
+                                    RembrandtRoute.BENCHMARK to "Inference Lab"
                                 ).forEach { (dest, label) ->
                                     DropdownMenuItem(
                                         text = { Text(label) },
@@ -617,6 +621,7 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
                             onTestArrival = viewModel::triggerPlaceArrivalNow
                         )
                     }
+                    composable(RembrandtRoute.BENCHMARK.route) { InferenceBenchmarkScreen() }
                     composable(RembrandtRoute.SETTINGS.route) {
                         val llmLabel = if (localLlmStatus.isLoaded) {
                             "Active: ${localLlmStatus.activeModelName} (${localLlmStatus.activeBackendLabel}) — 100% free & offline"
