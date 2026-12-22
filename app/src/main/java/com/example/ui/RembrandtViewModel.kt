@@ -317,6 +317,7 @@ class RembrandtViewModel @JvmOverloads constructor(
         viewModelScope.launch {
             val s = RembrandtPreferences(appContext).currentSettings()
             EveningDigestReceiver.scheduleDaily(appContext, s.eveningDigestHour, s.eveningDigestMinute)
+            MorningBriefingReceiver.scheduleNext(appContext)
             com.example.system.WeeklyFinancialReportReceiver.scheduleNext(appContext)
             GeofenceManager.syncGeofences(appContext)
             repository.refreshPetrichorInsights()
