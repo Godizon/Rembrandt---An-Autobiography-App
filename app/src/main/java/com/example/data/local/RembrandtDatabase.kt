@@ -21,9 +21,10 @@ import androidx.sqlite.db.SupportSQLiteDatabase
         KnowledgeNodeEntity::class,
         KnowledgeEdgeEntity::class,
         PetrichorEventEntity::class,
-        RecurringPaymentEntity::class
+        RecurringPaymentEntity::class,
+        MessageInsightEntity::class
     ],
-    version = 6,
+    version = 7,
     exportSchema = false
 )
 abstract class RembrandtDatabase : RoomDatabase() {
@@ -39,8 +40,21 @@ abstract class RembrandtDatabase : RoomDatabase() {
     abstract fun knowledgeGraphDao(): KnowledgeGraphDao
     abstract fun petrichorEventDao(): PetrichorEventDao
     abstract fun recurringPaymentDao(): RecurringPaymentDao
+    abstract fun messageInsightDao(): MessageInsightDao
 
     companion object {
+        private val MIGRATION_6_7 = object : Migration(6, 7) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE place_tasks ADD COLUMN triggerOnExit INTEGER NOT NULL DEFAULT 0")
+                db.execSQL("CREATE TABLE IF NOT EXISTS message_insights (id TEXT NOT NULL PRIMARY KEY, sourceNotificationId TEXT NOT NULL, conversationKey TEXT NOT NULL, sender TEXT NOT NULL, appLabel TEXT NOT NULL, category TEXT NOT NULL, summary TEXT NOT NULL, commitmentText TEXT, dueAt INTEGER, status TEXT NOT NULL, confidence REAL NOT NULL, sourceTimestamp INTEGER NOT NULL, updatedAt INTEGER NOT NULL)")
+                db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS index_message_insights_sourceNotificationId ON message_insights(sourceNotificationId)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_message_insights_conversationKey ON message_insights(conversationKey)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_message_insights_category ON message_insights(category)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_message_insights_status ON message_insights(status)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS index_message_insights_dueAt ON message_insights(dueAt)")
+            }
+        }
+
         private val MIGRATION_5_6 = object : Migration(5, 6) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE gmail_messages ADD COLUMN threadId TEXT")
@@ -76,7 +90,7 @@ abstract class RembrandtDatabase : RoomDatabase() {
                     RembrandtDatabase::class.java,
                     "rembrandt_local.db"
                 )
-                    .addMigrations(MIGRATION_4_5, MIGRATION_5_6)
+                    .addMigrations(MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7)
                     .fallbackToDestructiveMigration(true)
                     .build()
                     .also { INSTANCE = it }
