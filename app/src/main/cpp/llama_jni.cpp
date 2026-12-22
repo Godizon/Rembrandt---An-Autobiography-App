@@ -25,7 +25,6 @@ Java_com_example_inference_LlamaCppInferenceRuntime_00024NativeLlamaBridge_load(
 
     auto model_params = llama_model_default_params();
     model_params.n_gpu_layers = std::max(0, static_cast<int>(gpu_layers));
-    model_params.use_mmap = (use_memory_mapping == JNI_TRUE);
     handle->model = llama_model_load_from_file(model_path, model_params);
     env->ReleaseStringUTFChars(path, model_path);
     if (!handle->model) return 0;
