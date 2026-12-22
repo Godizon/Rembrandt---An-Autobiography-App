@@ -22,6 +22,8 @@ import com.example.data.local.GmailMessageEntity
 import com.example.data.local.KnownPersonEntity
 import com.example.data.local.MemoryEntryEntity
 import com.example.data.local.MemoryType
+import com.example.data.local.MessageInsightEntity
+import com.example.data.local.SmartInboxCategory
 import com.example.data.local.NotificationCategory
 import com.example.data.local.PlaceTaskEntity
 import com.example.data.local.RembrandtPreferences
@@ -258,6 +260,12 @@ class RembrandtViewModel @JvmOverloads constructor(
         repository.observePetrichorEvents().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
     val recurringPayments: StateFlow<List<com.example.data.local.RecurringPaymentEntity>> =
         repository.observeRecurringPayments().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    val smartInbox: StateFlow<List<MessageInsightEntity>> =
+        repository.observeSmartInbox().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    fun updateCommitmentStatus(id: String, status: String) {
+        viewModelScope.launch { repository.updateMessageInsightStatus(id, status) }
+    }
 
     fun rebuildPetrichorKnowledgeGraph() {
         viewModelScope.launch { repository.rebuildKnowledgeGraph() }
