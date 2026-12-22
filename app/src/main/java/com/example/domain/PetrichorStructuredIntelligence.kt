@@ -34,8 +34,26 @@ object PetrichorStructuredIntelligence {
         - Keep evidence brief and copied from the source.
         - This is a proposal only; never claim an action was completed.
         QUOTED SOURCE:
-        ${JSONObject.quote(text.take(2400))}
+        ${quoteForPrompt(text.take(2400))}
     """.trimIndent()
+
+    private fun quoteForPrompt(value: String): String = buildString {
+        append('"')
+        value.forEach { character ->
+            when (character) {
+                '"' -> append("\\\"")
+                '\\' -> append("\\\\")
+                '\n' -> append("\\n")
+                '\r' -> append("\\r")
+                '\t' -> append("\\t")
+                else -> if (character.code < 0x20) {
+                    append("\\u")
+                    append(character.code.toString(16).padStart(4, '0'))
+                } else append(character)
+            }
+        }
+        append('"')
+    }
 
     fun parseAndValidate(
         raw: String,
