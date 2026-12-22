@@ -202,7 +202,7 @@ fun PlacesScreen(
             isFetchingLocation = isFetchingLocation,
             onFetchLocation = onFetchLocation,
             onDismiss = { showAddDialog = false },
-            onSave = { place, title, items, lat, lng, radius, mode ->
+            onSave = { place, title, items, lat, lng, radius, mode, triggerOnExit ->
                 onAddPlaceTask(place, title, items, lat, lng, radius, mode, triggerOnExit)
                 showAddDialog = false
             }
