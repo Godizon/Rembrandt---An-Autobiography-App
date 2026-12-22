@@ -38,6 +38,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.example.data.local.CapturedNotificationEntity
 import com.example.data.local.GmailMessageEntity
+import com.example.data.local.MessageInsightEntity
 import com.example.data.local.SmsRecordEntity
 import com.example.domain.SmartInboxCategory
 import com.example.domain.SmartInboxClassifier
@@ -54,6 +55,8 @@ fun SmartInboxScreen(
     onArchive: (List<String>) -> Unit = {},
     onMarkReplied: (List<String>) -> Unit = {},
     onSnooze: (List<String>, Long) -> Unit = { _, _ -> },
+    insights: List<MessageInsightEntity> = emptyList(),
+    onUpdateInsightStatus: (String, String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier
 ) {
     var selected by rememberSaveable { mutableStateOf("All") }
@@ -92,6 +95,35 @@ fun SmartInboxScreen(
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
             Text("Tap a conversation to manage it", style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+
+        val openCommitments = remember(insights) {
+            insights.filter { it.commitmentText != null && it.status == "OPEN" }
+                .sortedBy { it.dueAt ?: it.sourceTimestamp }
+                .take(6)
+        }
+        if (openCommitments.isNotEmpty()) {
+            Card(modifier = Modifier.fillMaxWidth()) {
+                Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text("Waiting on someone", style = MaterialTheme.typography.titleMedium)
+                    openCommitments.forEach { insight ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(insight.commitmentText.orEmpty(), style = MaterialTheme.typography.bodyMedium)
+                                Text("${insight.sender} · ${insight.appLabel}", style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            TextButton(onClick = { onUpdateInsightStatus(insight.id, "DONE") }) {
+                                Text("Done")
+                            }
+                        }
+                    }
+                }
+            }
         }
         AnimatedVisibility(
             visible = visible.isEmpty(),
