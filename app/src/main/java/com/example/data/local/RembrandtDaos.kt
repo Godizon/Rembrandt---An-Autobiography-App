@@ -297,6 +297,30 @@ interface JarvisDao {
 
 
 @Dao
+interface MessageInsightDao {
+    @Query("SELECT * FROM message_insights ORDER BY sourceTimestamp DESC")
+    fun observeAll(): Flow<List<MessageInsightEntity>>
+
+    @Query("SELECT * FROM message_insights WHERE category = :category ORDER BY sourceTimestamp DESC")
+    fun observeByCategory(category: String): Flow<List<MessageInsightEntity>>
+
+    @Query("SELECT * FROM message_insights WHERE conversationKey = :key ORDER BY sourceTimestamp DESC")
+    suspend fun getConversation(key: String): List<MessageInsightEntity>
+
+    @Query("SELECT * FROM message_insights WHERE status = 'OPEN' AND commitmentText IS NOT NULL ORDER BY COALESCE(dueAt, sourceTimestamp) ASC")
+    suspend fun getOpenCommitments(): List<MessageInsightEntity>
+
+    @Query("SELECT * FROM message_insights WHERE sourceNotificationId = :sourceId LIMIT 1")
+    suspend fun findBySourceNotification(sourceId: String): MessageInsightEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(insight: MessageInsightEntity)
+
+    @Query("UPDATE message_insights SET status = :status, updatedAt = :updatedAt WHERE id = :id")
+    suspend fun updateStatus(id: String, status: String, updatedAt: Long = System.currentTimeMillis())
+}
+
+@Dao
 interface KnowledgeGraphDao {
     @Query("SELECT * FROM knowledge_nodes ORDER BY updatedAt DESC")
     fun observeNodes(): Flow<List<KnowledgeNodeEntity>>
