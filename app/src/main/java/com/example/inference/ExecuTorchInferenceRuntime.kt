@@ -33,14 +33,9 @@ class ExecuTorchInferenceRuntime : InferenceRuntime {
         return try {
             unload()
             val candidate = LlmModule(request.modelPath, tokenizer, 0.35f)
-            val status = candidate.load()
-            if (status != 0) {
-                candidate.stop()
-                RuntimeLoadResult(false, "XNNPACK / CPU", (System.nanoTime() - started) / 1_000_000L, "ExecuTorch load returned status $status")
-            } else {
-                module = candidate
-                RuntimeLoadResult(true, "XNNPACK / CPU", (System.nanoTime() - started) / 1_000_000L)
-            }
+            candidate.load()
+            module = candidate
+            RuntimeLoadResult(true, "XNNPACK / CPU", (System.nanoTime() - started) / 1_000_000L)
         } catch (t: Throwable) {
             RuntimeLoadResult(false, "Unavailable", (System.nanoTime() - started) / 1_000_000L, t.localizedMessage ?: "ExecuTorch initialization failed")
         }
