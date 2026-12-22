@@ -241,6 +241,7 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
     val statusBanner by viewModel.statusBanner.collectAsStateWithLifecycle()
     val smsRecords by viewModel.smsRecords.collectAsStateWithLifecycle()
     val gmailMessages by viewModel.gmailMessages.collectAsStateWithLifecycle()
+    val messageInsights by viewModel.smartInbox.collectAsStateWithLifecycle()
     val callLogs by viewModel.callLogs.collectAsStateWithLifecycle()
     val isScanningCallLogs by viewModel.isScanningCallLogs.collectAsStateWithLifecycle()
     val isScanningSms by viewModel.isScanningSms.collectAsStateWithLifecycle()
@@ -590,7 +591,9 @@ fun RembrandtApp(viewModel: RembrandtViewModel, openPetrichorFromAssistant: Bool
                             smsRecords = smsRecords,
                             onArchive = viewModel::archiveSmartInboxConversation,
                             onMarkReplied = viewModel::markSmartInboxConversationReplied,
-                            onSnooze = viewModel::snoozeSmartInboxConversation
+                            onSnooze = viewModel::snoozeSmartInboxConversation,
+                            insights = messageInsights,
+                            onUpdateInsightStatus = viewModel::updateCommitmentStatus
                         )
                     }
                     composable(RembrandtRoute.VISION.route) {
