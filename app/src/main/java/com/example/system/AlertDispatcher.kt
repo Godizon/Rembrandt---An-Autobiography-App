@@ -353,6 +353,28 @@ object AlertDispatcher {
         notifyIfPermitted(context, 4040, notification)
     }
 
+    fun postMorningBriefingNotification(context: Context, headline: String, narrative: String) {
+        ensureChannels(context)
+        val openIntent = Intent(context, MainActivity::class.java).apply {
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+        }
+        val pi = PendingIntent.getActivity(
+            context,
+            7073,
+            openIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+        val notification = NotificationCompat.Builder(context, CHANNEL_DIGEST)
+            .setSmallIcon(R.drawable.ic_launcher_foreground)
+            .setContentTitle("Your Morning Rembrandt Briefing")
+            .setContentText(headline)
+            .setStyle(NotificationCompat.BigTextStyle().bigText("$headline\n$narrative"))
+            .setAutoCancel(true)
+            .setContentIntent(pi)
+            .build()
+        notifyIfPermitted(context, 7073, notification)
+    }
+
     private fun startOverlay(
         context: Context,
         kind: String,
