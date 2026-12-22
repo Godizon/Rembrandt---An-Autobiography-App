@@ -10,3 +10,5 @@ Rembrandt stores deterministic first-pass message insights in the local Room dat
 - Morning briefings summarize confirmed events, open commitments, local reminders, recent messages and expected recurring payments.
 
 The analyzer does not send messages, schedule meetings, or perform external actions. Users remain in control of status changes and any follow-up.
+
+CI validation branch: verifies the integrated main snapshot before merging outstanding feature work.
