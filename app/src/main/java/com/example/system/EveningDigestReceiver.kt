@@ -28,6 +28,7 @@ class EveningDigestReceiver : BroadcastReceiver() {
                 )
                 val settings = RembrandtPreferences(context).currentSettings()
                 scheduleDaily(context, settings.eveningDigestHour, settings.eveningDigestMinute)
+                MorningBriefingReceiver.scheduleNext(context)
             } finally {
                 pendingResult.finish()
             }
@@ -72,6 +73,7 @@ class BootReceiver : BroadcastReceiver() {
                     settings.eveningDigestHour,
                     settings.eveningDigestMinute
                 )
+                MorningBriefingReceiver.scheduleNext(context)
                 WeeklyFinancialReportReceiver.scheduleNext(context)
                 GeofenceManager.syncGeofences(context)
                 PetrichorReminderScheduler.reschedulePending(context)
