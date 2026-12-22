@@ -50,6 +50,7 @@ import com.example.data.local.ExpenseSplitEntity
 import com.example.data.local.GmailMessageEntity
 import com.example.data.local.KnownPersonEntity
 import com.example.data.local.MemoryEntryEntity
+import com.example.data.local.MessageInsightEntity
 import com.example.data.local.PlaceTaskEntity
 import com.example.data.local.PetrichorEventEntity
 import com.example.data.local.RecurringPaymentEntity
@@ -76,6 +77,8 @@ fun PetrichorCommandCentreScreen(
     recurringPayments: List<RecurringPaymentEntity>,
     graphNodes: List<KnowledgeNodeEntity>,
     graphEdges: List<KnowledgeEdgeEntity>,
+    smartInbox: List<MessageInsightEntity> = emptyList(),
+    onUpdateCommitment: (String, String) -> Unit = { _, _ -> },
     onConfirmEvent: (PetrichorEventEntity) -> Unit,
     onDismissEvent: (String) -> Unit,
     onConfirmRecurring: (String, Boolean) -> Unit,
@@ -199,6 +202,27 @@ fun PetrichorCommandCentreScreen(
                             Text("Nothing urgent is waiting", style = MaterialTheme.typography.titleMedium)
                             Text("Your attention queue is clear for now.", style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
+            }
+        }
+        item {
+            val commitments = smartInbox.filter { it.commitmentText != null && it.status == "OPEN" }
+                .sortedBy { it.dueAt ?: it.sourceTimestamp }
+                .take(10)
+            if (commitments.isNotEmpty()) {
+                SectionHeading("Waiting on someone", "Follow-ups extracted from captured messages. Verify the original conversation.")
+                commitments.forEach { insight ->
+                    Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow)) {
+                        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text(insight.commitmentText.orEmpty(), style = MaterialTheme.typography.bodyMedium)
+                            Text("${insight.sender} · ${insight.appLabel} · ${(insight.confidence * 100).toInt()}% confidence",
+                                style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                TextButton(onClick = { onUpdateCommitment(insight.id, "DONE") }) { Text("Completed") }
+                                TextButton(onClick = { onUpdateCommitment(insight.id, "DISMISSED") }) { Text("Dismiss") }
+                            }
                         }
                     }
                 }
